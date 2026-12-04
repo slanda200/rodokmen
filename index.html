@@ -1,0 +1,1224 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rodokmen</title>
+<meta name="theme-color" content="#f6f0e4">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{
+    --bg:#f6f0e4; --paper:#fffcf6; --ink:#3a2e24; --muted:#8a7a68; --line:#c8b597; --rule:#e4d8c4;
+    --accent:#7a4e2d; --accent-soft:#efe3d3;
+    --male:#e5ecf4; --male-b:#6f8db3; --male-t:#3f5f86;
+    --female:#f8e6e1; --female-b:#c4796a; --female-t:#9a4c3e;
+    --serif:"Lora",Georgia,"Noto Serif",serif;
+    --sans:"Source Sans 3",system-ui,-apple-system,Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    -webkit-tap-highlight-color:transparent}
+  body{display:flex;flex-direction:column;overflow:hidden}
+  button{font-family:inherit;color:inherit}
+
+  header{display:flex;align-items:center;gap:8px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));
+    background:var(--paper);border-bottom:1px solid var(--rule)}
+  header h1{font-family:var(--serif);font-size:22px;margin:0;font-weight:600;flex:1;min-width:0;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header h1 small{font-family:var(--sans);font-weight:400;font-size:14px;color:var(--muted);margin-left:8px}
+  .me{display:flex;align-items:center;gap:8px;background:var(--accent-soft);border:0;border-radius:999px;height:40px;
+    padding:0 14px 0 4px;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap;color:var(--accent)}
+  .hbtn{background:transparent;color:var(--ink);border:1px solid var(--rule);border-radius:10px;min-width:42px;height:40px;
+    font-size:19px;cursor:pointer;padding:0 8px}
+  .hbtn:active,.me:active{filter:brightness(.94)}
+  #sync{font-size:13px;color:var(--muted);white-space:nowrap}
+  #sync.off{color:#b0563f}
+  .others{display:flex}
+  .others .av{margin-left:-6px;border:2px solid var(--paper)}
+  @media (max-width:760px){ header h1 small{display:none} #sync{display:none} }
+  @media (max-width:600px){ #zin,#zout{display:none} .me .nm{display:none} .me{padding:0 4px} header{padding-left:10px;padding-right:10px;gap:6px} }
+
+  .av{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;
+    color:#fff;font-weight:600;font-size:16px;flex:none;line-height:1;background:var(--accent)}
+  .av.sm{width:22px;height:22px;font-size:12px}
+  .av.mid{width:48px;height:48px;font-size:24px;border-radius:12px}
+  .av.big{width:110px;height:110px;font-size:52px;border-radius:22px}
+
+  #viewport{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y;user-select:none;cursor:grab}
+  #viewport.grabbing{cursor:grabbing}
+  #stage{position:relative;margin:0 auto}
+  #tree{position:absolute;left:24px;top:30px;transform-origin:0 0}
+  #tree svg{position:absolute;left:0;top:0;overflow:visible}
+  #tree path{fill:none;stroke:var(--line);stroke-width:1.6}
+
+  .card{position:absolute;width:156px;height:98px;border-radius:6px;border:1px solid var(--line);border-left-width:5px;
+    background:var(--paper);padding:7px 9px 7px 10px;cursor:pointer;display:flex;flex-direction:column;gap:1px;
+    overflow:hidden;user-select:none;box-shadow:0 1px 2px rgba(80,55,30,.08)}
+  .card:active{transform:scale(.97)}
+  .card.m{background:var(--male);border-color:var(--male-b)}
+  .card.f{background:var(--female);border-color:var(--female-b)}
+  .card.empty{background:var(--paper);border-style:dashed;border-left-style:solid;box-shadow:none}
+  .card.flash{animation:flash 1.2s ease 2}
+  @keyframes flash{50%{box-shadow:0 0 0 6px #e0b050}}
+  .card .rel{font-size:12.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card.m .rel{color:var(--male-t)} .card.f .rel{color:var(--female-t)}
+  .card .nm{font-family:var(--serif);font-size:15.5px;font-weight:600;line-height:1.15;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .yr{font-size:13px;color:var(--muted);margin-top:auto}
+  .card .add{font-size:14px;color:var(--muted);margin-top:auto}
+  .card .ph{position:absolute;right:6px;top:6px;width:36px;height:36px;border-radius:50%;object-fit:cover;border:2px solid var(--paper)}
+  .card.hasph .rel,.card.hasph .nm{padding-right:38px}
+  .card .lock{position:absolute;left:0;right:0;bottom:0;color:#fff;font-size:12px;
+    padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .dots{position:absolute;right:5px;bottom:5px;display:flex;gap:2px}
+  .tog{position:absolute;width:44px;height:26px;margin-left:-22px;border-radius:999px;border:1px solid var(--line);
+    background:var(--paper);color:var(--muted);font-size:13px;cursor:pointer;padding:0;z-index:1}
+
+  dialog{border:0;padding:0;border-radius:14px;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
+    background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(60,40,20,.3)}
+  dialog::backdrop{background:rgba(58,46,36,.45)}
+  .dhead{position:sticky;top:0;z-index:2;background:var(--paper);padding:16px 20px 12px;border-bottom:1px solid var(--rule);
+    display:flex;gap:14px;align-items:center}
+  .dhead .t{flex:1;min-width:0}
+  .dhead h2{margin:0;font-family:var(--serif);font-size:24px;font-weight:600}
+  .dhead .sub{color:var(--muted);font-size:15px;margin-top:2px}
+  .btn{border:0;border-radius:10px;height:46px;padding:0 18px;font-size:16px;font-weight:600;cursor:pointer;
+    background:var(--accent);color:#fff}
+  .btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn.danger{background:transparent;color:#a84432;border:1px solid #d9a497}
+  .btn.small{height:36px;padding:0 12px;font-size:14px}
+  .dbody{padding:4px 20px 24px}
+  .banner{margin:14px 0 0;padding:12px 14px;border-radius:10px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .photo{display:flex;align-items:center;gap:14px;margin:16px 0 4px;flex-wrap:wrap}
+  .photo img,.photo .noph{width:84px;height:84px;border-radius:50%;object-fit:cover;background:var(--bg);
+    border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;font-size:30px;color:var(--muted)}
+  .photo img{cursor:zoom-in}
+  fieldset{border:0;padding:0;margin:20px 0 0}
+  legend{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--accent);margin-bottom:8px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  .grid .full{grid-column:1/-1}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+  .fld{position:relative}
+  .fld .lockb{display:none;position:absolute;right:0;top:-2px;font-size:12.5px;color:#fff;border-radius:999px;padding:1px 9px;font-weight:600}
+  .fld.locked .lockb{display:block}
+  .fld.locked input,.fld.locked textarea{border-color:var(--lc);box-shadow:0 0 0 2px var(--lc) inset}
+  input[type=text],input[type=search],textarea{width:100%;font:inherit;font-size:17px;padding:11px 12px;border-radius:8px;
+    border:1px solid var(--line);background:#fff;color:var(--ink);user-select:text}
+  input[type=text]:focus,input[type=search]:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  input:disabled,textarea:disabled{background:var(--bg);color:var(--ink);opacity:.85}
+  textarea{min-height:84px;resize:vertical}
+  .saved{font-size:13.5px;color:var(--muted);text-align:center;margin-top:18px;line-height:1.5}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:14px}
+  .seg button{border:0;background:transparent;height:40px;padding:0 18px;font-size:15px;cursor:pointer}
+  .seg button.sel{background:var(--accent);color:#fff;font-weight:600}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid var(--line);border-left-width:4px;border-radius:8px;background:var(--paper);padding:8px 12px;
+    font-size:15px;cursor:pointer;text-align:left}
+  .chip.m{border-left-color:var(--male-b)} .chip.f{border-left-color:var(--female-b)}
+  .chip small{display:block;color:var(--muted);font-size:13px}
+  .chip.cur{background:var(--accent-soft);cursor:default}
+
+  .pad{padding:22px}
+  .pad h2{font-family:var(--serif);font-weight:600;margin:0 0 4px;font-size:24px}
+  .pad h3{margin:18px 0 8px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .pad label{margin-top:16px}
+  .roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .role{border:1px solid var(--line);border-left-width:5px;border-radius:8px;padding:10px 12px;text-align:left;cursor:pointer;
+    background:var(--paper);min-height:64px}
+  .role.m{border-left-color:var(--male-b)} .role.f{border-left-color:var(--female-b)}
+  .role.sel{background:var(--accent-soft);border-color:var(--accent)}
+  .role b{display:block;font-family:var(--serif);font-size:16.5px}
+  .role span{font-size:14px;color:var(--muted)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .row.end{justify-content:flex-end;margin-top:20px}
+  .hint{font-size:15px;color:var(--muted);line-height:1.45}
+  .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .pick .av{border:3px solid transparent;cursor:pointer}
+  .pick .av.sel{border-color:var(--ink)}
+  .sw{width:38px;height:38px;border-radius:50%;border:3px solid transparent;cursor:pointer}
+  .sw.sel{border-color:var(--ink)}
+
+  /* profily – úvodní obrazovka */
+  #profiles{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto;display:flex;align-items:flex-start;justify-content:center}
+  #profiles[hidden]{display:none}
+  .pwrap{max-width:900px;width:100%;padding:min(10vh,80px) 20px 40px;text-align:center}
+  .pwrap h1{font-family:var(--serif);font-weight:600;font-size:clamp(28px,5vw,42px);margin:0 0 8px}
+  .ptiles{display:flex;flex-wrap:wrap;justify-content:center;gap:22px;margin:34px 0 28px}
+  .ptile{background:transparent;border:0;cursor:pointer;width:130px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:6px;border-radius:16px;position:relative}
+  .ptile:hover .av{transform:scale(1.04);box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--line)}
+  .ptile .av{transition:transform .15s}
+  .ptile b{font-size:17px}
+  .ptile span{font-size:13.5px;color:var(--muted);line-height:1.25}
+  .ptile .pen{position:absolute;top:0;right:4px;background:var(--paper);border-radius:50%;width:30px;height:30px;display:flex;
+    align-items:center;justify-content:center;font-style:normal;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  .av.plus{background:transparent;border:2px dashed var(--line);color:var(--muted)}
+
+  .sres{margin-top:12px;display:flex;flex-direction:column;gap:6px;max-height:55vh;overflow:auto}
+  .sr{display:block;width:100%;text-align:left;border:1px solid var(--rule);border-left-width:4px;border-radius:8px;
+    background:var(--paper);padding:10px 12px;cursor:pointer;font-size:16px}
+  .sr.m{border-left-color:var(--male-b)} .sr.f{border-left-color:var(--female-b)}
+  .sr small{display:block;color:var(--muted);font-size:13.5px}
+
+  .hlist{margin-top:12px;display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}
+  .hrow{border:1px solid var(--rule);border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+  .hrow .hx{flex:1;min-width:0}
+  .hmeta{font-size:13.5px;color:var(--muted)}
+  .hwhat{font-size:15.5px;margin-top:2px;overflow-wrap:anywhere}
+  .hwhat s{color:var(--muted)}
+  .hwhat img{width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle}
+
+  #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100;
+    background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-size:15px;max-width:calc(100vw - 30px);
+    box-shadow:0 8px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
+  #toast.on{opacity:1}
+  #bigph{padding:0;background:transparent;box-shadow:none;width:auto}
+  #bigph img{max-width:92vw;max-height:88vh;display:block;border-radius:10px}
+
+  @media print{
+    header,#profiles,#toast{display:none!important} body{overflow:visible;background:#fff} #viewport{overflow:visible} .tog,.card .dots,.card .lock{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rodokmen <small id="prog"></small></h1>
+  <div class="others" id="others"></div>
+  <span id="sync"></span>
+  <button class="hbtn" id="searchBtn" aria-label="Hledat" title="Hledat">🔍</button>
+  <button class="me" id="meBtn" title="Změnit profil"></button>
+  <button class="hbtn" id="zout" aria-label="Oddálit">−</button>
+  <button class="hbtn" id="zfit" aria-label="Celý strom" title="Celý strom">⤢</button>
+  <button class="hbtn" id="zin" aria-label="Přiblížit">+</button>
+  <button class="hbtn" id="menuBtn" aria-label="Menu">☰</button>
+</header>
+<div id="viewport"><div id="stage"><div id="tree"></div></div></div>
+
+<div id="profiles" hidden></div>
+<dialog id="dlg"></dialog>
+<dialog id="menu"></dialog>
+<dialog id="pdlg"></dialog>
+<dialog id="hist"></dialog>
+<dialog id="search"></dialog>
+<dialog id="bigph"></dialog>
+<div id="toast"></div>
+<input type="file" id="photoIn" accept="image/*" hidden>
+<input type="file" id="importIn" accept="application/json,.json" hidden>
+
+<script>
+/* ===== nastavení společné databáze ===== */
+const SB_URL = 'https://wgxqjfiyghfdsiotgyte.supabase.co';
+const SB_KEY = 'sb_publishable_DUk2qhdBjGqFOoyz6edktQ_eXaexeeE';
+const FAMILY = 'd9a90709e8d40c841497ad8d';
+const PHOTO_PREFIX = SB_URL + '/storage/v1/object/public/rodokmen/';
+
+const W = 156, H = 98, GAPX = 16, ROWH = 150;
+const BASE_G = 3;   // vždy zobrazeno: až po prarodiče dětí
+const MAX_G = 5;    // + 2 generace navíc (rozbalovací)
+const LS = 'rodokmen-v3', LS_UI = 'rodokmen-ui3', LS_OLD = 'rodokmen-v2', LS_MIG = 'rodokmen-migrated';
+const META_KEYS = new Set(['sibOf', 'sex', 'order']);
+const KEY_RE = /^(S|D|[0-9]{1,3}|x[a-z0-9]{6,24})$/, FIELD_RE = /^[a-zA-Z]{1,30}$/;
+const COLORS = ['#7a4e2d', '#3f5f86', '#9a4c3e', '#4f7a3a', '#7a3f86', '#b07a1e', '#2e7a78', '#86485f'];
+const EMOJIS = ['👵', '👴', '👩', '👨', '👧', '👦', '🧑', '👶', '🌻', '🌳', '⭐', '🍀', '🐞', '🐱', '🐶', '🎈'];
+const DEFAULT_PEOPLE = { S: { first: 'Filip', last: 'Mašek' }, D: { first: 'Natálie', last: 'Mašková' } };
+
+const $ = s => document.querySelector(s);
+const load = k => { try { return JSON.parse(localStorage.getItem(k)); } catch(e){ return null; } };
+const rid = n => { const a = crypto.getRandomValues(new Uint8Array(n)); return [...a].map(b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); };
+
+const store = load(LS) || {};
+let people = store.people || {};
+let gone = new Set(store.gone || []);       // odebraní sourozenci
+let meta = store.meta || {};                // kdo a kdy naposledy upravil
+let lastRev = store.rev || 0;
+let queue = store.queue || [];              // změny čekající na odeslání (i bez internetu)
+let profiles = store.profiles || [];
+let ui = load(LS_UI) || {};
+ui.open = ui.open || {};
+if(ui.showSibs === undefined) ui.showSibs = true;
+const session = ui.session || (ui.session = rid(12));
+let current = null;         // otevřená osoba
+let zoom = 1;
+let online = null;
+
+function persist(){
+  try{ localStorage.setItem(LS, JSON.stringify({ people, gone: [...gone], meta, rev: lastRev, queue, profiles })); }
+  catch(e){ toast('V zařízení došlo místo pro uložení.'); }
+}
+function saveUI(){ try{ localStorage.setItem(LS_UI, JSON.stringify(ui)); }catch(e){} }
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+let toastT = null;
+function toast(msg, ms = 3500){
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
+const year = s => { const m = (s || '').match(/\d{4}/); return m ? m[0] : ''; };
+const filled = p => !!p && Object.keys(p).some(k => !META_KEYS.has(k) && k !== 'photo' && p[k]);
+const photoOK = u => typeof u === 'string' && (u.startsWith(PHOTO_PREFIX) || u.startsWith('data:image/'));
+const udaju = n => n + (n === 1 ? ' údaj' : n < 5 ? ' údaje' : ' údajů');
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/* ===== vztahy ===== */
+// Předkové: děti (S = Filip, D = Natálie) = uzel 1, otec uzlu n = 2n, matka = 2n+1.
+// Sourozenci mají klíč „x…“ a v datech sibOf = číslo uzlu, jehož jsou sourozenci.
+const isKid = k => k === 'S' || k === 'D';
+const isSib = k => k[0] === 'x';
+const genOf = n => 31 - Math.clz32(n);
+function pos(k){
+  if(isKid(k)) return { n: 1, sib: false };
+  if(/^\d+$/.test(k)) return { n: +k, sib: false };
+  const p = people[k];
+  return p && p.sibOf && /^\d+$/.test(p.sibOf) ? { n: +p.sibOf, sib: true } : null;
+}
+const male = k => k === 'S' || (k !== 'D' && (isSib(k) ? (people[k] || {}).sex !== 'f' : +k % 2 === 0));
+const exists = k => !!k && (!isSib(k) || (!!pos(k) && !gone.has(k)));
+
+const up = (k, m) => k === 1 ? (m ? 'otec' : 'matka') : k === 2 ? (m ? 'dědeček' : 'babička') : 'pra' + 'pra'.repeat(k - 3) + (m ? 'dědeček' : 'babička');
+const down = (k, m) => k === 1 ? (m ? 'syn' : 'dcera') : k === 2 ? (m ? 'vnuk' : 'vnučka') : 'pra'.repeat(k - 2) + (m ? 'vnuk' : 'vnučka');
+function kin(a, b, m){         // a = o kolik generací nahoru ke společným předkům, b = o kolik dolů
+  if(a === 0) return down(b, m);
+  if(b === 0) return up(a, m);
+  if(a === 1 && b === 1) return m ? 'bratr' : 'sestra';
+  if(b === 1) return 'pra'.repeat(a - 2) + (m ? 'strýc' : 'teta');
+  if(a === 1) return 'pra'.repeat(b - 2) + (m ? 'synovec' : 'neteř');
+  if(a === 2 && b === 2) return m ? 'bratranec' : 'sestřenice';
+  return '';
+}
+const GENT = { otec:'otce', matka:'matky', 'dědeček':'dědečka', 'babička':'babičky', 'manžel':'manžela', 'manželka':'manželky',
+  'zeť':'zetě', snacha:'snachy', syn:'syna', dcera:'dcery', vnuk:'vnuka', 'vnučka':'vnučky', bratr:'bratra', sestra:'sestry',
+  'strýc':'strýce', teta:'tety', synovec:'synovce', 'neteř':'neteře', bratranec:'bratrance', 'sestřenice':'sestřenice',
+  'tchán':'tchána', 'tchyně':'tchyně', 'švagr':'švagra', 'švagrová':'švagrové' };
+const genit = s => s.replace(/^(\S*?)(otec|matka|dědeček|babička|manželka|manžel|zeť|snacha|syn|dcera|vnučka|vnuk|bratranec|bratr|sestřenice|sestra|strýc|teta|synovec|neteř|tchán|tchyně|švagrová|švagr)(?=\s|$)/,
+  (m, pre, w) => pre + GENT[w]);
+
+function blood(V, T){          // pokrevní příbuznost → [a, b] nebo null
+  const pv = pos(V), pt = pos(T); if(!pv || !pt) return null;
+  const v = pv.n, t = pt.n, gv = genOf(v), gt = genOf(t);
+  if(!pt.sib && gt > gv && (t >> (gt - gv)) === v) return [gt - gv, 0];
+  if(!pv.sib && gv > gt && (v >> (gv - gt)) === t) return [0, gv - gt];
+  if(v === t) return [1, 1];
+  if(gt > gv && (t >> (gt - gv)) === v) return [gt - gv + 1, 1];
+  if(gv > gt && (v >> (gv - gt)) === t) return [1, gv - gt + 1];
+  return null;
+}
+function relation(V, T){       // jak se T jmenuje z pohledu V
+  if(!V || !exists(V)) return '';
+  if(V === T) return 'já';
+  const b = blood(V, T); if(b) return kin(b[0], b[1], male(T));
+  let best = null, bestD = 1e9;          // přes manželský pár x – y
+  for(let x = 2; x < 64; x++){
+    const xk = String(x), yk = String(x ^ 1);
+    const bx = xk === V ? [0, 0] : blood(V, xk); if(!bx) continue;
+    const by = yk === T ? [0, 0] : blood(yk, T); if(!by) continue;
+    const d = bx[0] + bx[1] + by[0] + by[1];
+    if(d < bestD){ bestD = d; best = [xk, yk, bx, by]; }
+  }
+  if(!best) return '';
+  const [xk, yk, bx, by] = best, ym = male(yk);
+  let sp;
+  if(bx[0] === 0 && bx[1] === 0) sp = ym ? 'manžel' : 'manželka';
+  else if(bx[0] === 0 && bx[1] === 1) sp = ym ? 'zeť' : 'snacha';
+  else if(bx[0] === 1 && bx[1] === 1) sp = ym ? 'švagr' : 'švagrová';
+  else { const t = kin(bx[0], bx[1], male(xk)); if(!t) return ''; sp = (ym ? 'manžel ' : 'manželka ') + genit(t); }
+  if(by[0] === 0 && by[1] === 0) return sp;
+  if(bx[0] === 0 && bx[1] === 0){
+    if(by[0] === 1 && by[1] === 0) return male(T) ? 'tchán' : 'tchyně';
+    if(by[0] === 1 && by[1] === 1) return male(T) ? 'švagr' : 'švagrová';
+  }
+  const t = kin(by[0], by[1], male(T)); if(!t) return '';
+  return t + ' ' + genit(sp);
+}
+const side = n => { const g = genOf(n); return g < 2 ? '' : (n >> (g - 1)) === 2 ? 'z tátovy strany' : 'z máminy strany'; };
+const sideOf = n => { const g = genOf(n); return g < 1 ? '' : (n >> (g - 1)) === 2 ? 'z tátovy strany' : 'z máminy strany'; };
+function kidsLabel(k){         // popis vůči dětem (Filip a Natálie)
+  const p = pos(k); if(!p) return '';
+  const m = male(k), g = genOf(p.n);
+  if(!p.sib) return p.n === 1 ? '' : up(g, m) + (side(p.n) ? ' ' + side(p.n) : '');
+  if(p.n === 1) return m ? 'bratr' : 'sestra';
+  return kin(g + 1, 1, m) + ' ' + sideOf(p.n);
+}
+function chain(k){             // „otec dědečka z tátovy strany“, „bratr otce“
+  const p = pos(k); if(!p) return '';
+  if(p.sib) return p.n === 1 ? 'sourozenec' : (male(k) ? 'bratr ' : 'sestra ') + genit(chain(String(p.n)));
+  const n = p.n, g = genOf(n);
+  if(g < 3) return kidsLabel(k);
+  return (male(k) ? 'otec ' : 'matka ') + genit(up(g - 1, (n >> 1) % 2 === 0)) + ' ' + side(n);
+}
+const descr = k => cap(kidsLabel(k)) || (k === 'S' ? 'Syn' : 'Dcera');
+const me = () => profiles.find(p => p.id === ui.profile) || null;
+const viewerKey = () => { const l = me()?.link; return l && exists(l) ? l : null; };
+const label = k => cap(relation(viewerKey(), k) || kidsLabel(k) || (male(k) ? 'syn' : 'dcera'));
+function fullName(k){ const p = people[k] || {}; return [p.first, p.last].filter(Boolean).join(' '); }
+const kidNames = () => [people.S?.first || 'Filip', people.D?.first || 'Natálie'].join(' a ');
+const myName = () => me()?.name || 'neznámý';
+
+/* ===== profily ===== */
+const safeColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : COLORS[0];
+const initials = n => String(n || '').trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+const avatar = (p, cls = '') => `<span class="av ${cls}" style="background:${safeColor(p.color)}" title="${esc(p.name)}">${esc(p.emoji || initials(p.name) || '?')}</span>`;
+const linkText = l => l && exists(l) ? (fullName(l) ? fullName(l) + ' · ' : '') + descr(l) : 'není ve stromu';
+let profEdit = false, profAuto = false;
+
+function showProfiles(auto){
+  const el = $('#profiles'); el.hidden = false; profEdit = false; profAuto = !!auto; renderProfiles();
+}
+function renderProfiles(){
+  const el = $('#profiles'); if(el.hidden) return;
+  el.innerHTML = `<div class="pwrap">
+    <h1>${profiles.length ? 'Kdo vyplňuje?' : 'Vítejte v rodokmenu'}</h1>
+    <div class="hint">${profiles.length ? 'Vyberte svůj profil. Ostatní tak uvidí, kdo co doplnil a kdo je právě online.'
+      : 'Vytvořte si nejdřív svůj profil – ostatní pak uvidí, kdo co doplnil a kdo je právě online.'}</div>
+    <div class="ptiles">${profiles.map(p => `<button class="ptile" data-id="${esc(p.id)}">${avatar(p, 'big')}<b>${esc(p.name)}</b>
+        <span>${esc(linkText(p.link))}</span>${profEdit ? '<i class="pen">✎</i>' : ''}</button>`).join('')}
+      <button class="ptile" id="pAdd"><span class="av big plus">+</span><b>Přidat profil</b></button></div>
+    <div class="row" style="justify-content:center">
+      ${profiles.length ? `<button class="btn sec" id="pEdit">${profEdit ? 'Hotovo' : 'Upravit profily'}</button>` : ''}
+      ${me() ? '<button class="btn sec" id="pBack">Zpět do rodokmenu</button>' : ''}</div>
+    ${online === null && !profiles.length ? '<p class="hint">Načítám profily…</p>' : ''}
+    ${online === false ? '<p class="hint">Teď není internet – zobrazují se uložené profily.</p>' : ''}
+  </div>`;
+  el.querySelectorAll('.ptile[data-id]').forEach(b => b.onclick = () => {
+    const p = profiles.find(p => p.id === b.dataset.id); if(!p) return;
+    if(profEdit) return editProfile(p);
+    ui.profile = p.id; saveUI(); el.hidden = true; afterProfile();
+  });
+  $('#pAdd').onclick = () => editProfile(null);
+  const e = $('#pEdit'); if(e) e.onclick = () => { profEdit = !profEdit; renderProfiles(); };
+  const bk = $('#pBack'); if(bk) bk.onclick = () => { el.hidden = true; };
+}
+function afterProfile(){ updateMe(); render(); track(); }
+function updateMe(){
+  const p = me();
+  $('#meBtn').innerHTML = p ? avatar(p) + `<span class="nm">${esc(p.name)} ▾</span>` : '<span class="nm">Vybrat profil</span>';
+}
+function linkCandidates(){
+  const ks = ['S', 'D', '2', '3', '4', '5', '6', '7'];
+  for(let n = 8; n < 64; n++) if(filled(people[n])) ks.push(String(n));
+  for(const k in people) if(isSib(k) && exists(k)) ks.push(k);
+  return ks;
+}
+function editProfile(p){
+  const d = $('#pdlg');
+  const st = { name: p?.name || '', color: safeColor(p?.color || COLORS[profiles.length % COLORS.length]), emoji: p?.emoji || '', link: p ? (p.link || '') : null };
+  const draw = () => {
+    d.innerHTML = `<div class="pad">
+      <h2>${p ? 'Upravit profil' : 'Nový profil'}</h2>
+      <label for="pName">Jméno</label><input type="text" id="pName" maxlength="40" value="${esc(st.name)}" placeholder="např. Babička Jana" autocomplete="off">
+      <label>Obrázek</label><div class="pick">${['', ...EMOJIS].map(e => `<button class="av mid ${st.emoji === e ? 'sel' : ''}" data-e="${e}" style="background:${st.color}">${e || esc(initials(st.name) || 'Aa')}</button>`).join('')}</div>
+      <label>Barva</label><div class="pick">${COLORS.map(c => `<button class="sw ${st.color === c ? 'sel' : ''}" data-c="${c}" style="background:${c}" aria-label="barva"></button>`).join('')}</div>
+      <label>Kdo jste v rodokmenu?</label>
+      <div class="hint">Podle toho se popisky upraví z vašeho pohledu – třeba „Tchyně“, „Strýc“ nebo „Babička“.</div>
+      <div class="roles">${linkCandidates().map(k => `<button class="role ${male(k) ? 'm' : 'f'} ${st.link === k ? 'sel' : ''}" data-l="${k}">
+          <b>${esc(fullName(k) || descr(k))}</b><span>${esc(descr(k))}</span></button>`).join('')}
+        <button class="role ${st.link === '' ? 'sel' : ''}" data-l=""><b>Nejsem ve stromu</b><span>jiný příbuzný, známý…</span></button></div>
+      <div class="hint" style="margin-top:8px">Nejste v nabídce? Nejdřív se přidejte do stromu jako sourozenec (otevřete svého rodiče/sourozence → „Přidat bratra/sestru“) a pak profil upravte.</div>
+      <div class="row end">${p ? '<button class="btn danger" id="pDel">Smazat profil</button>' : ''}
+        <button class="btn sec" id="pCancel">Zrušit</button><button class="btn" id="pSave">Uložit</button></div></div>`;
+    const nm = d.querySelector('#pName');
+    nm.oninput = () => { st.name = nm.value; };
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { st.emoji = b.dataset.e; draw(); });
+    d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { st.color = b.dataset.c; draw(); });
+    d.querySelectorAll('[data-l]').forEach(b => b.onclick = () => { st.link = b.dataset.l; draw(); });
+    d.querySelector('#pCancel').onclick = () => d.close();
+    d.querySelector('#pSave').onclick = () => {
+      const name = st.name.trim();
+      if(!name){ toast('Napište prosím jméno.'); nm.focus(); return; }
+      if(st.link === null){ toast('Vyberte, kdo jste v rodokmenu (nebo „Nejsem ve stromu“).'); return; }
+      const obj = { id: p?.id || rid(10), name, color: st.color, emoji: st.emoji, link: st.link || null };
+      const i = profiles.findIndex(x => x.id === obj.id);
+      if(i >= 0) profiles[i] = obj; else profiles.push(obj);
+      enqueue({ t: 'prof', ...obj });
+      d.close();
+      if(!p){ ui.profile = obj.id; saveUI(); $('#profiles').hidden = true; afterProfile(); }
+      else { renderProfiles(); if(obj.id === ui.profile) afterProfile(); }
+    };
+    const del = d.querySelector('#pDel');
+    if(del) del.onclick = () => {
+      if(!confirm(`Opravdu smazat profil „${p.name}“? Údaje v rodokmenu zůstanou.`)) return;
+      profiles = profiles.filter(x => x.id !== p.id);
+      enqueue({ t: 'profdel', id: p.id });
+      if(ui.profile === p.id){ ui.profile = null; saveUI(); updateMe(); }
+      d.close(); renderProfiles();
+    };
+  };
+  draw();
+  if(!d.open) d.showModal();
+}
+function profilesChanged(){
+  const el = $('#profiles');
+  if(!el.hidden){ if(profAuto && me() && !profEdit) el.hidden = true; else renderProfiles(); }
+  else if(!me()) showProfiles(true);
+  updateMe();
+}
+$('#meBtn').onclick = () => showProfiles(false);
+
+/* ===== databáze ===== */
+async function rpc(fn, args){
+  const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(args) });
+  if(!r.ok){
+    let msg = await r.text(); try{ msg = JSON.parse(msg).message || msg; }catch(e){}
+    const err = new Error(msg); err.server = r.status >= 400 && r.status < 500 && ![401, 403, 408, 429].includes(r.status); throw err;
+  }
+  const t = await r.text(); return t ? JSON.parse(t) : null;
+}
+function setOnline(v){ online = v; updateSync(); }
+function updateSync(){
+  const el = $('#sync'), wait = queue.length;
+  el.textContent = online === false ? '● bez připojení' + (wait ? ` · ${wait} neodesláno` : '')
+    : rtOk ? '● živě propojeno' : online ? '● propojeno' : '';
+  el.className = online === false ? 'off' : '';
+}
+function enqueue(op){
+  if(op.t === 'f'){
+    for(let i = queue.length - 1; i >= 0; i--){
+      const q = queue[i];
+      if(q.t === 'p' && q.key === op.key) break;
+      if(q.t === 'f' && q.key === op.key && q.field === op.field){ q.value = op.value; persist(); scheduleFlush(); return; }
+    }
+  }
+  queue.push(op); persist(); scheduleFlush(); updateSync();
+}
+let flushing = false, flushTimer = null;
+function scheduleFlush(ms = 700){ clearTimeout(flushTimer); flushTimer = setTimeout(flush, ms); }
+async function flush(){
+  if(flushing) return; flushing = true;
+  let sent = false;
+  while(queue.length){
+    const op = queue[0], base = { p_code: FAMILY };
+    try{
+      if(op.t === 'f') await rpc('rodokmen_set_field', { ...base, p_key: op.key, p_field: op.field, p_value: op.value ?? null, p_by: myName(), p_profile: ui.profile || null });
+      else if(op.t === 'p') await rpc('rodokmen_set_person', { ...base, p_key: op.key, p_data: op.data, p_deleted: !!op.deleted, p_by: myName(), p_profile: ui.profile || null });
+      else if(op.t === 'prof') await rpc('rodokmen_profile_save', { ...base, p_id: op.id, p_name: op.name, p_color: op.color, p_emoji: op.emoji, p_link: op.link || null });
+      else if(op.t === 'profdel') await rpc('rodokmen_profile_delete', { ...base, p_id: op.id });
+      queue.shift(); persist(); sent = true; setOnline(true);
+    }catch(e){
+      if(e.server){ console.warn(e); queue.shift(); persist(); toast('Jednu změnu databáze odmítla: ' + e.message); continue; }
+      setOnline(false); scheduleFlush(5000); break;
+    }
+  }
+  flushing = false; updateSync();
+  if(sent){ bcast('saved'); pull(); }
+}
+function pendingFields(k){
+  const s = new Set(queue.filter(q => q.t === 'f' && q.key === k).map(q => q.field));
+  if(myField && myField.startsWith(k + '|')) s.add(myField.slice(k.length + 1));
+  return s;
+}
+let pulling = false, pullAgain = false, firstPull = true;
+async function pull(){
+  if(pulling){ pullAgain = true; return; } pulling = true;
+  try{
+    const res = await rpc('rodokmen_get', { p_code: FAMILY, p_rev: lastRev });
+    setOnline(true);
+    let changed = false, profChanged = false;
+    if(!queue.some(q => q.t === 'prof' || q.t === 'profdel') && JSON.stringify(res.profiles) !== JSON.stringify(profiles)){
+      profiles = res.profiles; changed = profChanged = true;
+    }
+    for(const r of res.rows){
+      lastRev = Math.max(lastRev, r.rev);
+      meta[r.key] = { by: r.by, at: r.at };
+      if(queue.some(q => q.t === 'p' && q.key === r.key)) continue;
+      const mine = pendingFields(r.key), cur = people[r.key] || {}, next = { ...r.data };
+      for(const f of mine){ if(cur[f] !== undefined) next[f] = cur[f]; else delete next[f]; }
+      people[r.key] = next;
+      if(r.deleted) gone.add(r.key); else gone.delete(r.key);
+      changed = true;
+    }
+    persist();
+    if(profChanged || (!me() && !$('#profiles').hidden)) profilesChanged();
+    if(changed){ render(false); if(current) refreshDialog(); }
+    if(firstPull){ firstPull = false; await migrateOld(); }
+  }catch(e){ console.warn(e); setOnline(false); if(!$('#profiles').hidden) renderProfiles(); }
+  pulling = false;
+  if(pullAgain){ pullAgain = false; pull(); }
+}
+setInterval(() => { if(!document.hidden) pull(); }, 20000);
+setInterval(() => { if(!document.hidden && !rtOk) pull(); }, 5000);
+document.addEventListener('visibilitychange', () => { if(document.hidden) flush(); else pull(); });
+window.addEventListener('online', () => { flush(); pull(); });
+
+/* ===== živé propojení: kdo je online, kdo kde píše ===== */
+let sb = null, chan = null, rtOk = false, others = [];
+let myField = null, myFieldSince = 0;
+function startRealtime(){
+  if(!window.supabase || !window.supabase.createClient) return;
+  try{
+    sb = window.supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+    joinChannel();
+  }catch(e){ console.warn(e); }
+}
+let rejoinT = null;
+function joinChannel(){
+  const c = chan = sb.channel('rodokmen-' + FAMILY, { config: { presence: { key: session }, broadcast: { self: false } } });
+  c.on('presence', { event: 'sync' }, () => { if(c === chan) onPresence(); })
+    .on('broadcast', { event: 'typing' }, m => onTyping(m.payload || {}))
+    .on('broadcast', { event: 'saved' }, () => pull())
+    .on('broadcast', { event: 'field' }, m => onHint(m.payload || {}))
+    .subscribe(st => {
+      if(c !== chan) return;
+      const was = rtOk; rtOk = st === 'SUBSCRIBED';
+      if(rtOk){ lastTrack = 0; track(); if(!was) pull(); }
+      else {
+        lastPres = {}; others = []; updatePresenceUI();
+        // spojení spadlo (výpadek sítě, server ho zavřel…) → za chvíli se připojíme znovu
+        clearTimeout(rejoinT);
+        rejoinT = setTimeout(() => { if(!rtOk && c === chan){ sb.removeChannel(c).catch(()=>{}); joinChannel(); } }, 8000);
+      }
+      updateSync();
+    });
+}
+// Polohu („kde právě píšu“) posíláme nejvýš ~3× za vteřinu – rychlé přeskakování mezi políčky se sloučí do jedné zprávy.
+// Server polohu doručuje se zpožděním ~1–2 s, proto ji navíc hned pošleme rychlou zprávou („field“).
+let trackT = null, lastTrack = 0, hintT = null;
+function track(){
+  if(!rtOk || !me()) return;
+  clearTimeout(trackT);
+  trackT = setTimeout(doTrack, Math.max(100, 400 - (Date.now() - lastTrack)));
+  clearTimeout(hintT);
+  hintT = setTimeout(() => bcast('field', { s: session, field: myField, since: myFieldSince, person: current }), 60);
+}
+function doTrack(){
+  if(!rtOk || !me()) return;
+  lastTrack = Date.now();
+  const p = me();
+  chan.track({ pid: p.id, name: p.name, color: safeColor(p.color), emoji: p.emoji || '', person: current, field: myField, since: myFieldSince }).catch(()=>{});
+}
+function bcast(event, payload = {}){ if(rtOk) chan.send({ type: 'broadcast', event, payload }).catch(()=>{}); }
+let lastPres = {};
+const hints = {};
+function onHint(p){
+  if(typeof p.s !== 'string' || p.s === session) return;
+  hints[p.s] = { field: typeof p.field === 'string' ? p.field : null, since: +p.since || 0, person: typeof p.person === 'string' ? p.person : null, t: Date.now() };
+  applyOthers();
+}
+function onPresence(){ lastPres = chan.presenceState(); applyOthers(); }
+function applyOthers(){
+  others = [];
+  for(const k in lastPres){
+    if(k === session) continue;
+    const m = lastPres[k][lastPres[k].length - 1]; if(!m || !m.name) continue;
+    const o = { ...m, s: k }, h = hints[k];
+    if(h && Date.now() - h.t < 6000){ o.field = h.field; o.since = h.since; o.person = h.person; }
+    others.push(o);
+  }
+  if(myField){       // stejné políčko začali dva naráz → přednost má ten, kdo byl první
+    const o = others.find(o => o.field === myField && (o.since < myFieldSince || (o.since === myFieldSince && o.s < session)));
+    if(o){ const f = myField.split('|')[1]; toast(`Políčko teď vyplňuje ${o.name}.`); const el = fieldEl(f); if(el) el.blur(); }
+  }
+  updatePresenceUI();
+}
+const fieldLock = (k, f) => others.find(o => o.field === k + '|' + f) || null;
+function updatePresenceUI(){
+  const seen = new Set();
+  $('#others').innerHTML = others.filter(o => !seen.has(o.pid) && seen.add(o.pid)).slice(0, 5)
+    .map(o => avatar(o, 'sm')).join('');
+  if(current) updateLocks();
+  scheduleRender();
+}
+function onTyping({ key, field, value }){
+  if(typeof key !== 'string' || !KEY_RE.test(key) || typeof field !== 'string' || !FIELD_RE.test(field) || META_KEYS.has(field) || field === 'photo') return;
+  if(key + '|' + field === myField) return;
+  const p = people[key] || (people[key] = {});
+  if(value) p[field] = String(value).slice(0, 20000); else delete p[field];
+  if(key === current){ const el = fieldEl(field); if(el && el.value !== (p[field] || '')) el.value = p[field] || ''; }
+  scheduleRender();
+}
+
+/* ===== formulář ===== */
+const SECTIONS = [
+  ['Základní údaje', [
+    ['first','Jméno'], ['last','Příjmení'],
+    ['maiden','Rodné příjmení (za svobodna)','pokud se měnilo sňatkem'], ['nick','Přezdívka / jak se mu/jí říkalo'] ]],
+  ['Narození', [
+    ['birthDate','Datum narození','např. 12. 3. 1931 nebo jen 1931'], ['birthPlace','Místo narození','obec, okres'] ]],
+  ['Sňatek', [
+    ['marriageDate','Datum sňatku'], ['marriagePlace','Místo sňatku (obec, kostel)'],
+    ['spouse','Manžel / manželka','jméno, rok narození…','full', k => isSib(k) || isKid(k)] ]],
+  ['Úmrtí', [
+    ['deathDate','Datum úmrtí'], ['deathPlace','Místo úmrtí'], ['burial','Kde je pohřben/a','','full'] ], k => !isKid(k)],
+  ['Život', [
+    ['residence','Kde žil/a (bydliště)'], ['job','Povolání'],
+    ['education','Vzdělání / škola'], ['religion','Náboženství'] ]],
+  ['Děti', [
+    ['kids','Jeho/její děti','jména, roky narození…','area'] ], k => isSib(k) || isKid(k)],
+  ['Poznámky', [
+    ['notes','Příběhy, zajímavosti, co si pamatujete','','area'],
+    ['sources','Odkud informace (kdo vyprávěl, matrika, doklady)','','area'],
+    ['siblings','Původní poznámka o sourozencích','','area', k => !!(people[k] || {}).siblings],
+    ['children','Původní poznámka o dětech','','area', k => !!(people[k] || {}).children] ]],
+];
+const FIELD_LABEL = { photo: 'Fotka', sex: 'Bratr / sestra' };
+for(const [, fs] of SECTIONS) for(const [k, l] of fs) FIELD_LABEL[k] = l;
+
+function fieldHTML(k, [f, lab, ph = '', type = '', cond]){
+  if(cond && !cond(k)) return '';
+  const v = esc((people[k] || {})[f] || '');
+  const input = type === 'area'
+    ? `<textarea id="f_${f}" data-k="${f}" placeholder="${esc(ph)}">${v}</textarea>`
+    : `<input type="text" id="f_${f}" data-k="${f}" value="${v}" placeholder="${esc(ph)}" autocomplete="off">`;
+  return `<div class="fld ${type === 'area' || type === 'full' ? 'full' : ''}" data-f="${f}"><label for="f_${f}">${lab}</label>${input}<span class="lockb"></span></div>`;
+}
+const fieldEl = f => document.querySelector(`#dlg [data-k="${f}"]`);
+function sibKeys(n){
+  const s = String(n);
+  return Object.keys(people).filter(k => isSib(k) && !gone.has(k) && people[k] && people[k].sibOf === s)
+    .sort((a, b) => ((+year(people[a].birthDate) || 99999) - (+year(people[b].birthDate) || 99999)) || ((+people[a].order || 0) - (+people[b].order || 0)));
+}
+function openPerson(k){
+  const dlg = $('#dlg'), first = !dlg.open;
+  if(current && current !== k) leaveField();
+  current = k;
+  buildDialog();
+  if(first){ dlg.showModal(); history.pushState({ dlg: 1 }, ''); }
+  dlg.scrollTop = 0;
+  track();
+}
+function buildDialog(){
+  const k = current, dlg = $('#dlg');
+  dlg.innerHTML = `<div class="dhead" id="dTop"></div>
+    <div class="dbody">
+      <div id="dInfo"></div>
+      <div id="dPhoto"></div>
+      ${SECTIONS.filter(s => !s[2] || s[2](k)).map(([name, fields]) => {
+        const h = fields.map(f => fieldHTML(k, f)).join('');
+        return h ? `<fieldset><legend>${name}</legend><div class="grid">${h}</div></fieldset>` : '';
+      }).join('')}
+      <fieldset><legend>Sourozenci</legend><div id="dSibs"></div></fieldset>
+      <div class="saved" id="dSaved"></div>
+      <div class="row" style="justify-content:center;margin-top:14px">
+        <button class="btn sec" id="histBtn">🕓 Historie změn</button>
+        ${isSib(k) ? '<button class="btn danger" id="delP">Odebrat ze stromu</button>' : '<button class="btn danger" id="clearP">Vymazat údaje této osoby</button>'}
+      </div>
+    </div>`;
+  dlg.querySelectorAll('[data-k]').forEach(el => {
+    el.addEventListener('focus', onFieldFocus);
+    el.addEventListener('input', onFieldInput);
+    el.addEventListener('blur', onFieldBlur);
+  });
+  dlg.querySelector('#histBtn').onclick = () => openHistory(k);
+  const del = dlg.querySelector('#delP');
+  if(del) del.onclick = () => {
+    if(!confirm(`Opravdu odebrat „${fullName(k) || label(k)}“ ze stromu? Jde to vrátit v historii změn.`)) return;
+    gone.add(k); enqueue({ t: 'p', key: k, data: people[k] || {}, deleted: true });
+    closePerson(); toast('Odebráno. Vrátit to jde v Menu → Historie změn.');
+  };
+  const clr = dlg.querySelector('#clearP');
+  if(clr) clr.onclick = () => {
+    if(!confirm('Opravdu vymazat všechny údaje u: ' + label(k) + '? Jde to vrátit v historii změn.')) return;
+    leaveField();
+    people[k] = {}; enqueue({ t: 'p', key: k, data: {}, deleted: false });
+    buildDialog(); render(false);
+  };
+  refreshDialog();
+}
+function refreshDialog(){       // obnoví vše kromě rozepsaného políčka
+  const k = current, dlg = $('#dlg'); if(!k || !dlg.open && !dlg.innerHTML) return;
+  if(!exists(k)){ closePerson(); return; }
+  const p = people[k] || {};
+  const kl = chain(k), vk = viewerKey();
+  const sub = isKid(k) ? fullName(k) : (vk === 'S' || vk === 'D') ? kl : `pro ${kidNames()}: ${kl}`;
+  $('#dTop').innerHTML = `<div class="t"><h2>${esc(label(k))}</h2><div class="sub">${esc(sub)}</div></div><button class="btn" id="done">Hotovo</button>`;
+  $('#done').onclick = () => closePerson();
+  $('#dInfo').innerHTML = online === false ? `<div class="banner">Teď není internet – údaje se uloží v zařízení a odešlou se, až bude připojení.</div>` : '';
+  $('#dPhoto').innerHTML = `<div class="photo">
+      ${photoOK(p.photo) ? `<img src="${esc(p.photo)}" alt="" id="phBig">` : `<div class="noph">👤</div>`}
+      <div class="row">
+        <button class="btn sec" id="addPh">${p.photo ? 'Změnit fotku' : 'Přidat fotku'}</button>
+        ${p.photo ? '<button class="btn sec" id="delPh">Odebrat</button>' : ''}
+      </div></div>
+    ${isSib(k) ? `<div class="seg"><button data-sex="m" class="${male(k) ? 'sel' : ''}">Bratr / muž</button><button data-sex="f" class="${male(k) ? '' : 'sel'}">Sestra / žena</button></div>` : ''}`;
+  $('#addPh').onclick = () => $('#photoIn').click();
+  const dp = $('#delPh'); if(dp) dp.onclick = () => { setField(k, 'photo', null); refreshDialog(); render(false); };
+  const pb = $('#phBig'); if(pb) pb.onclick = () => { const b = $('#bigph'); b.innerHTML = `<img src="${esc(p.photo)}" alt="">`; b.onclick = () => b.close(); b.showModal(); };
+  $('#dlg').querySelectorAll('[data-sex]').forEach(b => b.onclick = () => { setField(k, 'sex', b.dataset.sex); refreshDialog(); render(false); });
+  // hodnoty políček
+  $('#dlg').querySelectorAll('[data-k]').forEach(el => {
+    const f = el.dataset.k; if(k + '|' + f === myField) return;
+    const v = p[f] || ''; if(el.value !== v) el.value = v;
+  });
+  // sourozenci
+  const n = pos(k).n;
+  const grp = (n === 1 ? ['S', 'D'] : [String(n)]).concat(sibKeys(n));
+  $('#dSibs').innerHTML = `<div class="hint" style="margin-bottom:10px">${n === 1 ? `Další děti – sourozenci ${esc(kidNames())}.` : 'Bratři a sestry – ve stromu se ukážou vedle.'}</div>
+    <div class="chips">${grp.map(s => `<button class="chip ${male(s) ? 'm' : 'f'} ${s === k ? 'cur' : ''}" data-open="${s}">
+      ${esc(fullName(s) || 'bez jména')}<small>${esc(s === k ? 'tato osoba' : label(s))}${year(people[s]?.birthDate) ? ' · * ' + year(people[s].birthDate) : ''}</small></button>`).join('')}</div>
+    <div class="row" style="margin-top:10px"><button class="btn sec small" data-add="m">+ Přidat bratra</button><button class="btn sec small" data-add="f">+ Přidat sestru</button></div>`;
+  $('#dSibs').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if(b.dataset.open !== k) openPerson(b.dataset.open); });
+  $('#dSibs').querySelectorAll('[data-add]').forEach(b => b.onclick = () => addSibling(n, b.dataset.add));
+  const mt = meta[k];
+  const when = mt && mt.at ? new Date(mt.at).toLocaleString('cs-CZ', { day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+  $('#dSaved').innerHTML = 'Vše se ukládá automaticky. Prázdná pole nevadí – doplníte později.<br>Když píšete do políčka, ostatní ho zatím nemůžou měnit.'
+    + (mt && mt.by ? `<br>Naposledy upravil(a): ${esc(mt.by)}${when ? ', ' + when : ''}` : '');
+  updateLocks();
+}
+function updateLocks(){
+  document.querySelectorAll('#dlg .fld').forEach(w => {
+    const f = w.dataset.f, lk = fieldLock(current, f), el = w.querySelector('[data-k]');
+    w.classList.toggle('locked', !!lk);
+    if(lk){
+      const b = w.querySelector('.lockb'); b.textContent = `✎ ${lk.name} píše…`; b.style.background = safeColor(lk.color);
+      w.style.setProperty('--lc', safeColor(lk.color));
+      if(document.activeElement === el) el.blur();
+    }
+    el.disabled = !!lk;
+  });
+}
+let idleTimer = null, typingTimer = null, lastTyping = 0;
+function onFieldFocus(e){
+  const el = e.target, f = el.dataset.k;
+  if(fieldLock(current, f)){ el.blur(); return; }
+  myField = current + '|' + f; myFieldSince = Date.now();
+  track(); armIdle(el);
+}
+function onFieldInput(e){
+  const el = e.target, f = el.dataset.k, k = current, v = el.value;
+  setField(k, f, v.trim() ? v : null);
+  clearTimeout(typingTimer);
+  const go = () => { lastTyping = Date.now(); bcast('typing', { key: k, field: f, value: v }); };
+  const wait = 250 - (Date.now() - lastTyping);
+  if(wait <= 0) go(); else typingTimer = setTimeout(go, wait);
+  armIdle(el); scheduleRender();
+}
+function onFieldBlur(){
+  clearTimeout(idleTimer);
+  if(myField){ myField = null; track(); }
+  scheduleFlush(50);
+}
+function armIdle(el){
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if(document.activeElement === el){ el.blur(); toast('Políčko se uvolnilo pro ostatní – chvíli jste nepsali.'); }
+  }, 120000);
+}
+function leaveField(){ const a = document.activeElement; if(a && a.dataset && a.dataset.k) a.blur(); }
+function setField(k, f, v){
+  const p = people[k] || (people[k] = {});
+  if(v) p[f] = v; else delete p[f];
+  enqueue({ t: 'f', key: k, field: f, value: v || null });
+}
+function addSibling(n, sex){
+  const key = 'x' + rid(10);
+  const data = { sibOf: String(n), sex, order: String(Date.now()) };
+  people[key] = data;
+  enqueue({ t: 'p', key, data, deleted: false });
+  if(!ui.showSibs){ ui.showSibs = true; saveUI(); }
+  render(false);
+  openPerson(key);
+  setTimeout(() => { const el = fieldEl('first'); if(el) el.focus(); }, 50);
+}
+function closePerson(fromHistory){
+  const dlg = $('#dlg');
+  leaveField();
+  current = null;
+  if(dlg.open) dlg.close();
+  if(!fromHistory && history.state && history.state.dlg) history.back();
+  track(); scheduleFlush(50);
+  render(false);
+}
+$('#dlg').addEventListener('cancel', e => { e.preventDefault(); closePerson(); });
+window.addEventListener('popstate', () => {
+  if($('#dlg').open) closePerson(true);
+  const m = $('#menu'); if(m.open) m.close();
+});
+
+/* ===== fotky (Supabase Storage) ===== */
+async function uploadBlob(blob, k){
+  const path = `${FAMILY}/${k}-${rid(10)}.jpg`;
+  const r = await fetch(`${SB_URL}/storage/v1/object/rodokmen/${path}`, { method: 'POST',
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': blob.type || 'image/jpeg' }, body: blob });
+  if(!r.ok) throw new Error(await r.text());
+  return PHOTO_PREFIX + path;
+}
+function shrink(file, max = 900){
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const s = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => b ? res(b) : rej(new Error('obrázek')), 'image/jpeg', 0.85);
+    };
+    img.onerror = () => rej(new Error('Tento soubor nejde otevřít jako obrázek.'));
+    img.src = url;
+  });
+}
+$('#photoIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f || !current) return;
+  const k = current;
+  toast('Nahrávám fotku…', 20000);
+  try{
+    const url = await uploadBlob(await shrink(f), k);
+    setField(k, 'photo', url); toast('Fotka uložena.');
+    if(current === k) refreshDialog();
+    render(false);
+  }catch(err){ console.warn(err); toast(navigator.onLine ? 'Fotku se nepodařilo nahrát. Zkuste to prosím znovu.' : 'Fotku jde nahrát jen s internetem.'); }
+});
+
+/* ===== přenos starých dat ze zařízení a nahrání zálohy ===== */
+async function mergeIn(src){        // doplní jen prázdná políčka, nic nepřepíše
+  let n = 0;
+  for(const k in src){
+    const d = src[k]; if(!KEY_RE.test(k) || !d || typeof d !== 'object') continue;
+    if(isSib(k)){
+      if(!d.sibOf || !/^\d+$/.test(d.sibOf)) continue;
+      if(!people[k]){
+        const base = { sibOf: d.sibOf, sex: d.sex === 'f' ? 'f' : 'm', order: String(d.order || Date.now()) };
+        people[k] = base; enqueue({ t: 'p', key: k, data: base, deleted: false });
+      }
+    }
+    for(const f in d){
+      let v = d[f];
+      if(!FIELD_RE.test(f) || META_KEYS.has(f) || typeof v !== 'string' || !v.trim() || (people[k] || {})[f]) continue;
+      if(f === 'photo'){
+        if(v.startsWith('data:image/')){ try{ v = await uploadBlob(await (await fetch(v)).blob(), k); }catch(e){ continue; } }
+        else if(!photoOK(v)) continue;
+      }
+      setField(k, f, v); n++;
+    }
+  }
+  render(false);
+  return n;
+}
+async function migrateOld(){
+  if(localStorage.getItem(LS_MIG)) return;
+  const old = load(LS_OLD);
+  const n = await mergeIn(old && old.people ? old.people : DEFAULT_PEOPLE);
+  localStorage.setItem(LS_MIG, '1');
+  if(n && old) toast(`Přeneseno ${udaju(n)} z tohoto zařízení do společného rodokmenu.`, 6000);
+}
+$('#importIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  try{
+    const j = JSON.parse(await f.text());
+    toast('Nahrávám zálohu…', 20000);
+    const n = await mergeIn(j.people || {});
+    toast(n ? `Doplněno ${udaju(n)} ze zálohy (nic se nepřepsalo).` : 'V záloze nebylo nic nového.', 6000);
+  }catch(err){ toast('Tento soubor není záloha rodokmenu.'); }
+});
+
+/* ===== historie změn ===== */
+const fmtWhen = s => new Date(s).toLocaleString('cs-CZ', { day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' });
+const short = s => { s = String(s); return s.length > 120 ? s.slice(0, 120) + '…' : s; };
+function histWhat(r){
+  if(r.field === '*'){
+    let o = null, nw = null; try{ o = JSON.parse(r.old); }catch(e){} try{ nw = JSON.parse(r.new); }catch(e){}
+    if(!o) return 'Přidán(a) do stromu';
+    if(nw && nw.deleted && !o.deleted) return 'Odebrán(a) ze stromu';
+    if(nw && !nw.deleted && o.deleted) return 'Vrácen(a) zpět do stromu';
+    return filled(nw && nw.data) ? 'Změněno více údajů najednou' : 'Vymazány všechny údaje';
+  }
+  if(r.field === 'photo'){
+    const im = u => photoOK(u) ? `<img src="${esc(u)}" alt="">` : '';
+    return !r.old ? `Přidána fotka ${im(r.new)}` : !r.new ? `Odebrána fotka ${im(r.old)}` : `Změněna fotka ${im(r.old)} → ${im(r.new)}`;
+  }
+  if(r.field === 'sex') return 'Změněno: ' + (r.new === 'f' ? 'sestra / žena' : 'bratr / muž');
+  return `<b>${esc(FIELD_LABEL[r.field] || r.field)}:</b> ${r.old ? `<s>${esc(short(r.old))}</s> → ` : ''}${r.new ? esc(short(r.new)) : '<i>smazáno</i>'}`;
+}
+async function openHistory(key){
+  const d = $('#hist');
+  d.innerHTML = `<div class="pad"><h2>Historie změn</h2>
+    <div class="hint">${key ? esc(label(key) + (fullName(key) ? ' · ' + fullName(key) : '')) : 'Celý rodokmen – posledních 200 změn'}.
+      Tlačítkem „Vrátit“ obnovíte předchozí stav.</div>
+    <div class="hlist" id="hlist"><div class="hint">Načítám…</div></div>
+    <div class="row end"><button class="btn" id="hClose">Zavřít</button></div></div>`;
+  d.querySelector('#hClose').onclick = () => d.close();
+  if(!d.open) d.showModal();
+  let rows;
+  try{ rows = await rpc('rodokmen_history', { p_code: FAMILY, p_key: key || null, p_limit: 200 }); }
+  catch(e){ $('#hlist').innerHTML = '<div class="hint">Historii jde zobrazit jen s internetem.</div>'; return; }
+  rows = rows.filter(r => !isSib(r.key) || pos(r.key));
+  $('#hlist').innerHTML = rows.length ? rows.map((r, i) => `<div class="hrow"><div class="hx">
+      <div class="hmeta">${fmtWhen(r.at)} · <b>${esc(r.by || '?')}</b>${key ? '' : ' · ' + esc((fullName(r.key) || descr(r.key)))}</div>
+      <div class="hwhat">${histWhat(r)}</div></div>
+      <button class="btn sec small" data-i="${i}">Vrátit</button></div>`).join('')
+    : '<div class="hint">Zatím žádné změny.</div>';
+  $('#hlist').querySelectorAll('[data-i]').forEach(b => b.onclick = () => revert(rows[+b.dataset.i], key));
+}
+function revert(r, key){
+  if(!confirm('Vrátit tuto změnu zpět?')) return;
+  if(r.key === current) leaveField();
+  if(r.field === '*'){
+    let o = null; try{ o = JSON.parse(r.old); }catch(e){}
+    if(!o){ gone.add(r.key); enqueue({ t: 'p', key: r.key, data: people[r.key] || {}, deleted: true }); }
+    else {
+      people[r.key] = o.data || {};
+      if(o.deleted) gone.add(r.key); else gone.delete(r.key);
+      enqueue({ t: 'p', key: r.key, data: o.data || {}, deleted: !!o.deleted });
+    }
+  } else setField(r.key, r.field, r.old || null);
+  toast('Vráceno.');
+  render(false);
+  if(current){ if(exists(current)) refreshDialog(); else closePerson(); }
+  setTimeout(() => openHistory(key), 1200);
+}
+
+/* ===== hledání ===== */
+function allKeys(){
+  const ks = ['S', 'D'];
+  for(let n = 2; n < 64; n++) if(people[n]) ks.push(String(n));
+  for(const k in people) if(isSib(k) && exists(k)) ks.push(k);
+  return ks;
+}
+function openSearch(){
+  const d = $('#search');
+  d.innerHTML = `<div class="pad"><h2>Hledat v rodokmenu</h2>
+    <input type="search" id="q" placeholder="Jméno, příjmení, místo, „babička“…" autocomplete="off">
+    <div class="sres" id="sres"></div>
+    <div class="row end"><button class="btn sec" id="sClose">Zavřít</button></div></div>`;
+  const q = d.querySelector('#q'), out = d.querySelector('#sres');
+  const run = () => {
+    const words = norm(q.value).split(/\s+/).filter(Boolean);
+    if(!words.length){ out.innerHTML = ''; return; }
+    const hits = allKeys().filter(k => {
+      const p = people[k] || {};
+      const hay = norm([p.first, p.last, p.maiden, p.nick, p.birthPlace, p.residence, p.deathPlace, p.job, p.spouse, label(k), kidsLabel(k)].join(' '));
+      return words.every(w => hay.includes(w));
+    });
+    out.innerHTML = hits.length ? hits.slice(0, 60).map(k => {
+      const p = people[k] || {}, by = year(p.birthDate), dy = year(p.deathDate);
+      return `<button class="sr ${male(k) ? 'm' : 'f'}" data-k="${k}">${esc(fullName(k) || '(bez jména)')}${p.maiden ? ' (roz. ' + esc(p.maiden) + ')' : ''}
+        <small>${esc(label(k))}${by ? ' · * ' + by : ''}${dy ? ' · † ' + dy : ''}${p.birthPlace ? ' · ' + esc(p.birthPlace) : ''}</small></button>`;
+    }).join('') : '<div class="hint">Nic nenalezeno.</div>';
+    out.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { d.close(); goTo(b.dataset.k); });
+  };
+  q.oninput = run;
+  d.querySelector('#sClose').onclick = () => d.close();
+  d.showModal(); q.focus();
+}
+function goTo(k){
+  const p = pos(k); if(!p) return;
+  for(let m = p.n; m > 1; m >>= 1){ const c = m >> 1; if(genOf(c) >= BASE_G) ui.open[c] = true; }
+  if(isSib(k)) ui.showSibs = true;
+  saveUI(); render(false);
+  const card = document.querySelector(`#tree .card[data-n="${k}"]`); if(!card) return;
+  if(zoom < 0.8) setZoom(0.9);
+  const tr = $('#tree');
+  const x = (tr.offsetLeft + (card.offsetLeft + W / 2) * zoom), y = (tr.offsetTop + (card.offsetTop + H / 2) * zoom);
+  vp.scrollTo({ left: x - vp.clientWidth / 2, top: y - vp.clientHeight / 2, behavior: 'smooth' });
+  card.classList.remove('flash'); void card.offsetWidth; card.classList.add('flash');
+}
+$('#searchBtn').onclick = openSearch;
+
+/* ===== strom ===== */
+let SIB = {};
+const hasData = n => filled(people[String(n)]) || (SIB[n] || []).length > 0;
+function anyAbove(n){ if(genOf(n) > MAX_G) return false; return hasData(n) || anyAbove(2 * n) || anyAbove(2 * n + 1); }
+function showParents(n){
+  const g = genOf(n);
+  if(g + 1 > MAX_G) return false;
+  if(g + 1 <= BASE_G) return true;
+  return !!ui.open[n] || anyAbove(2 * n) || anyAbove(2 * n + 1);
+}
+function groupOf(n){            // karty v jedné řadě: osoba + sourozenci (otcova strana vlevo, matčina vpravo)
+  const s = ui.showSibs ? (SIB[n] || []) : [];
+  if(n === 1) return ['S', 'D', ...s];
+  return n % 2 === 0 ? [...s, String(n)] : [String(n), ...s];
+}
+const gapOf = n => GAPX * (genOf(n) < 2 ? 3 : 1);
+const groupW = len => len * W + (len - 1) * GAPX;
+const wCache = {};
+function width(n){
+  if(wCache[n]) return wCache[n];
+  const own = groupW(groupOf(n).length);
+  return wCache[n] = showParents(n) ? Math.max(own, width(2 * n) + gapOf(n) + width(2 * n + 1)) : own;
+}
+function place(n, left, out){
+  const w = width(n); let mid, par = null;
+  if(showParents(n)){
+    const gp = gapOf(n), wf = width(2 * n), wm = width(2 * n + 1), off = left + (w - (wf + gp + wm)) / 2;
+    const fx = place(2 * n, off, out), mx = place(2 * n + 1, off + wf + gp, out);
+    mid = (fx + mx) / 2; par = [fx, mx];
+  } else mid = left + w / 2;
+  const keys = groupOf(n), gw = groupW(keys.length);
+  const gl = Math.min(Math.max(mid - gw / 2, left), left + w - gw);
+  const xs = keys.map((k, i) => gl + i * (W + GAPX) + W / 2);
+  out.push({ n, keys, xs, par });
+  const i = keys.indexOf(String(n));
+  return i >= 0 ? xs[i] : mid;
+}
+function cardHTML(key, x, y){
+  const p = people[key], empty = !filled(p);
+  const name = fullName(key) + (p && p.maiden ? ` (roz. ${p.maiden})` : '');
+  const by = p ? year(p.birthDate) : '', dy = p ? year(p.deathDate) : '';
+  const yrs = by || dy ? [by && '* ' + by, dy && '† ' + dy].filter(Boolean).join('   ') : (p && p.birthPlace ? esc(p.birthPlace) : '');
+  const ed = others.find(o => o.field && o.field.startsWith(key + '|'));
+  const vw = others.filter(o => o.person === key && o !== ed);
+  return `<div class="card ${male(key) ? 'm' : 'f'} ${empty ? 'empty' : ''} ${p && photoOK(p.photo) ? 'hasph' : ''}" data-n="${key}" style="left:${x - W / 2}px;top:${y}px">
+    ${p && photoOK(p.photo) ? `<img class="ph" src="${esc(p.photo)}" alt="" loading="lazy">` : ''}
+    <div class="rel">${esc(label(key))}</div>
+    ${name.trim() ? `<div class="nm">${esc(name)}</div>` : ''}
+    ${yrs ? `<div class="yr">${yrs}</div>` : (empty ? '<div class="add">+ doplnit</div>' : '')}
+    ${vw.length && !ed ? `<div class="dots">${vw.slice(0, 3).map(o => avatar(o, 'sm')).join('')}</div>` : ''}
+    ${ed ? `<div class="lock" style="background:${safeColor(ed.color)}">✎ ${esc(ed.name)} píše</div>` : ''}</div>`;
+}
+let renderT = null;
+function scheduleRender(){ if(!renderT) renderT = setTimeout(() => { renderT = null; render(false); }, 300); }
+function render(refit){
+  for(const k in wCache) delete wCache[k];
+  SIB = {};
+  for(const k in people){ if(!isSib(k) || gone.has(k)) continue; const s = people[k] && people[k].sibOf; if(s && /^\d+$/.test(s)) (SIB[s] = SIB[s] || []); }
+  for(const s in SIB) SIB[s] = sibKeys(s);
+  const groups = []; place(1, 0, groups);
+  const totalW = width(1);
+  let G = 0; for(const g of groups) G = Math.max(G, genOf(g.n));
+  const yOf = g => (G - g) * ROWH;
+  let cards = '', paths = '', toggles = '', count = 0, done = 0;
+  for(const g of groups){
+    const n = g.n, y = yOf(genOf(n));
+    g.keys.forEach((k, i) => { cards += cardHTML(k, g.xs[i], y); count++; if(filled(people[k])) done++; });
+    const lo = Math.min(...g.xs), hi = Math.max(...g.xs);
+    if(g.par){
+      const [fx, mx] = g.par, py = yOf(genOf(n) + 1) + H, my = (y + py) / 2;
+      paths += `M${Math.min(fx, lo)} ${my}H${Math.max(mx, hi)}M${fx} ${py}V${my}M${mx} ${py}V${my}`;
+      for(const x of g.xs) paths += `M${x} ${my}V${y}`;
+    } else if(g.xs.length > 1){
+      paths += `M${lo} ${y - 12}H${hi}`;
+      for(const x of g.xs) paths += `M${x} ${y - 12}V${y}`;
+    }
+    const gg = genOf(n);
+    if(gg >= BASE_G && gg < MAX_G){
+      const x = g.xs[g.keys.indexOf(String(n))];
+      const canHide = ui.open[n] && !anyAbove(2 * n) && !anyAbove(2 * n + 1);
+      if(!showParents(n)) toggles += `<button class="tog" data-t="${n}" title="Ukázat rodiče" style="left:${x}px;top:${y - 34}px">▲</button>`;
+      else if(canHide) toggles += `<button class="tog" data-t="${n}" title="Skrýt rodiče" style="left:${x}px;top:${y - 34}px">▼</button>`;
+    }
+  }
+  const totalH = G * ROWH + H;
+  const tree = $('#tree');
+  tree.style.width = totalW + 'px'; tree.style.height = totalH + 'px';
+  tree.innerHTML = `<svg width="${totalW}" height="${totalH}"><path d="${paths}"/></svg>` + cards + toggles;
+  tree.dataset.w = totalW; tree.dataset.h = totalH;
+  $('#prog').textContent = `vyplněno ${done} z ${count}`;
+  applyZoom();
+  if(refit !== false) fit();
+}
+$('#tree').addEventListener('click', e => {
+  if(dragMoved) return;
+  const t = e.target.closest('.tog');
+  if(t){ const n = t.dataset.t; if(ui.open[n]) delete ui.open[n]; else ui.open[n] = true; saveUI(); render(false); return; }
+  const c = e.target.closest('.card'); if(c) openPerson(c.dataset.n);
+});
+
+/* ===== zoom: tlačítka, kolečko myši, prsty; posun tažením myší ===== */
+const vp = $('#viewport');
+function applyZoom(){
+  const tree = $('#tree'), stage = $('#stage');
+  tree.style.transform = `scale(${zoom})`;
+  stage.style.width = (tree.dataset.w * zoom + 48) + 'px';
+  stage.style.height = (tree.dataset.h * zoom + 54) + 'px';
+}
+function setZoom(z, ax, ay){
+  z = Math.max(0.2, Math.min(2.5, z));
+  if(ax == null){ ax = vp.clientWidth / 2; ay = vp.clientHeight / 2; }
+  const cx = (vp.scrollLeft + ax) / zoom, cy = (vp.scrollTop + ay) / zoom;
+  zoom = z; applyZoom();
+  vp.scrollLeft = cx * zoom - ax; vp.scrollTop = cy * zoom - ay;
+}
+function fit(){
+  const tree = $('#tree'); if(!tree.dataset.w) return;
+  zoom = Math.max(0.3, Math.min(1.3, (vp.clientWidth - 48) / tree.dataset.w, (vp.clientHeight - 54) / tree.dataset.h));
+  applyZoom();
+  vp.scrollLeft = (vp.scrollWidth - vp.clientWidth) / 2; vp.scrollTop = vp.scrollHeight;
+}
+$('#zin').onclick = () => setZoom(zoom * 1.25);
+$('#zout').onclick = () => setZoom(zoom / 1.25);
+$('#zfit').onclick = fit;
+vp.addEventListener('wheel', e => {
+  e.preventDefault();
+  let dy = e.deltaY * (e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 300 : 1);
+  dy = Math.max(-200, Math.min(200, dy));
+  const r = vp.getBoundingClientRect();
+  setZoom(zoom * Math.exp(-dy * 0.0015), e.clientX - r.left, e.clientY - r.top);
+}, { passive: false });
+let drag = null, dragMoved = false;
+vp.addEventListener('pointerdown', e => {
+  if(e.pointerType !== 'mouse' || e.button !== 0 || e.target.closest('.tog')) return;
+  drag = { x: e.clientX, y: e.clientY, sl: vp.scrollLeft, st: vp.scrollTop }; dragMoved = false;
+});
+window.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if(!dragMoved && Math.hypot(dx, dy) < 5) return;
+  dragMoved = true; vp.classList.add('grabbing');
+  vp.scrollLeft = drag.sl - dx; vp.scrollTop = drag.st - dy;
+});
+window.addEventListener('pointerup', () => { drag = null; vp.classList.remove('grabbing'); setTimeout(() => { dragMoved = false; }, 0); });
+let pinch = null;
+vp.addEventListener('touchstart', e => {
+  if(e.touches.length === 2){ const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zoom }; }
+}, { passive: true });
+vp.addEventListener('touchmove', e => {
+  if(pinch && e.touches.length === 2){
+    e.preventDefault(); const [a, b] = e.touches, r = vp.getBoundingClientRect();
+    setZoom(pinch.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d,
+      (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+  }
+}, { passive: false });
+vp.addEventListener('touchend', e => { if(e.touches.length < 2) pinch = null; });
+
+/* ===== menu ===== */
+function openMenu(){
+  const m = $('#menu');
+  m.innerHTML = `<div class="pad">
+    <h2>Možnosti</h2>
+    <h3>Ve stromu</h3>
+    <div class="hint">Nad pradědečky a prababičkami jsou šipky ▲ – klepnutím se ukážou jejich rodiče (až 2 generace navíc).
+      Strom jde přibližovat kolečkem myši nebo dvěma prsty a posouvat tažením.</div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn sec" id="openAll">Ukázat všechny generace</button><button class="btn sec" id="closeAll">Skrýt prázdné</button>
+      <button class="btn sec" id="togSibs">${ui.showSibs ? 'Skrýt sourozence' : 'Ukázat sourozence'}</button></div>
+    <h3>Historie</h3>
+    <div class="hint">Každá změna se zapisuje – kdo, kdy a co změnil. Cokoli jde vrátit zpět, i odebranou osobu.</div>
+    <div class="row" style="margin-top:10px"><button class="btn sec" id="hAll">🕓 Historie změn celého rodokmenu</button></div>
+    <h3>Ukládání</h3>
+    <div class="hint">Všechno se ukládá automaticky do společné databáze – ostatní vidí změny hned.
+      Do jednoho políčka může psát vždy jen jeden člověk; jakmile z něj klikne pryč, uvolní se pro ostatní.</div>
+    <div class="row" style="margin-top:10px"><button class="btn sec" id="exp">Stáhnout zálohu</button>
+      <button class="btn sec" id="imp">Nahrát zálohu</button><button class="btn sec" id="print">Vytisknout / PDF</button></div>
+    <div class="row end"><button class="btn" id="mClose">Zavřít</button></div>
+  </div>`;
+  m.querySelector('#openAll').onclick = () => {
+    const walk = n => { if(genOf(n) >= MAX_G) return; if(genOf(n) >= BASE_G) ui.open[n] = true; walk(2 * n); walk(2 * n + 1); };
+    walk(1); saveUI(); render(); m.close();
+  };
+  m.querySelector('#closeAll').onclick = () => { ui.open = {}; saveUI(); render(); m.close(); };
+  m.querySelector('#togSibs').onclick = () => { ui.showSibs = !ui.showSibs; saveUI(); render(); m.close(); };
+  m.querySelector('#hAll').onclick = () => { m.close(); openHistory(null); };
+  m.querySelector('#exp').onclick = () => {
+    const a = document.createElement('a');
+    const keep = {}; for(const k in people) if(!gone.has(k)) keep[k] = people[k];
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ people: keep, meta, profiles }, null, 1)], { type: 'application/json' }));
+    a.download = `rodokmen-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  m.querySelector('#imp').onclick = () => { m.close(); $('#importIn').click(); };
+  m.querySelector('#print').onclick = () => { m.close(); setTimeout(() => { fit(); window.print(); }, 300); };
+  m.querySelector('#mClose').onclick = () => m.close();
+  m.showModal();
+}
+$('#menuBtn').onclick = openMenu;
+
+/* ===== start ===== */
+window.addEventListener('resize', () => { clearTimeout(window._rt); window._rt = setTimeout(fit, 200); });
+updateMe();
+render();
+if(!me()) showProfiles(true);
+startRealtime();
+pull();
+if(queue.length) flush();
+if('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
