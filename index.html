@@ -51,10 +51,18 @@
   .av.mid{width:48px;height:48px;font-size:24px;border-radius:12px}
   .av.big{width:110px;height:110px;font-size:52px;border-radius:22px}
 
-  #viewport{flex:1;overflow:auto;position:relative;touch-action:pan-x pan-y;user-select:none;cursor:grab}
+  #vwrap{flex:1;position:relative;min-height:0}
+  #viewport{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;user-select:none;cursor:grab}
+  #genbar{position:absolute;left:0;top:0;bottom:0;width:0;z-index:3;pointer-events:none}
+  .gen{position:absolute;left:8px;transform:translateY(-50%);display:flex;align-items:center;gap:4px;pointer-events:auto;
+    background:rgba(255,252,246,.94);border:1px solid var(--rule);border-radius:999px;padding:3px 4px 3px 10px;
+    font-size:12.5px;font-weight:600;color:var(--muted);white-space:nowrap;box-shadow:0 1px 3px rgba(80,55,30,.12)}
+  .gen button{border:0;background:var(--accent-soft);color:var(--accent);border-radius:999px;font-size:12px;font-weight:600;
+    padding:3px 9px;cursor:pointer}
+  .gen button:hover{background:var(--accent);color:#fff}
   #viewport.grabbing{cursor:grabbing}
   #stage{position:relative;margin:0 auto}
-  #tree{position:absolute;left:24px;top:30px;transform-origin:0 0}
+  #tree{position:absolute;left:0;top:0;transform-origin:0 0}
   #tree svg{position:absolute;left:0;top:0;overflow:visible}
   #tree path{fill:none;stroke:var(--line);stroke-width:1.6}
 
@@ -83,6 +91,17 @@
     display:flex;align-items:center;justify-content:center}
   .card .plus:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
   .famrow{margin-bottom:10px}
+  .lrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .lrow label{margin-bottom:4px}
+  .apx{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;color:var(--muted);cursor:pointer;white-space:nowrap}
+  .apx input,.ask input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+  .ask{display:inline-flex;align-items:center;gap:10px;font-size:17px;color:var(--ink);cursor:pointer;margin:2px 0 4px;
+    border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff}
+  .ask input{width:22px;height:22px}
+  .autoh{font-size:13.5px;color:var(--muted);margin-left:10px}
+  .secbody{margin-top:12px}
+  .secbody[hidden]{display:none}
+  .subt{font-family:var(--serif);font-weight:600;font-size:15px;margin:16px 0 8px;color:var(--ink)}
   .famt{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
   .tog{position:absolute;width:44px;height:26px;margin-left:-22px;border-radius:999px;border:1px solid var(--line);
     background:var(--paper);color:var(--muted);font-size:13px;cursor:pointer;padding:0;z-index:1}
@@ -189,7 +208,7 @@
   #bigph img{max-width:92vw;max-height:88vh;display:block;border-radius:10px}
 
   @media print{
-    header,#profiles,#toast{display:none!important} body{overflow:visible;background:#fff} #viewport{overflow:visible} .tog,.card .dots,.card .lock,.card .plus{display:none}
+    header,#profiles,#toast,#genbar{display:none!important} body{overflow:visible;background:#fff} #vwrap,#viewport{position:static;overflow:visible} .tog,.card .dots,.card .lock,.card .plus{display:none}
   }
 </style>
 </head>
@@ -205,7 +224,7 @@
   <button class="hbtn" id="zin" aria-label="Přiblížit">+</button>
   <button class="hbtn" id="menuBtn" aria-label="Menu">☰</button>
 </header>
-<div id="viewport"><div id="stage"><div id="tree"></div></div></div>
+<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div></div>
 
 <div id="profiles" hidden></div>
 <dialog id="dlg"></dialog>
@@ -228,10 +247,10 @@ const PHOTO_PREFIX = SB_URL + '/storage/v1/object/public/rodokmen/';
 
 const W = 156, H = 98, GAPX = 16, ROWH = 150;
 const BASE_G = 3;   // vždy zobrazeno: až po prarodiče dětí
-const MAX_G = 5;    // + 2 generace navíc (rozbalovací)
+const MAX_GEN = 29;  // starší generace jdou rozbalovat šipkami ▲ prakticky bez omezení
 const LS = 'rodokmen-v3', LS_UI = 'rodokmen-ui3', LS_OLD = 'rodokmen-v2', LS_MIG = 'rodokmen-migrated';
 const META_KEYS = new Set(['sibOf', 'childOf', 'spouseOf', 'sex', 'order']);
-const KEY_RE = /^(S|D|[0-9]{1,3}|x[a-z0-9]{6,24})$/, FIELD_RE = /^[a-zA-Z]{1,30}$/;
+const KEY_RE = /^(S|D|[0-9]{1,10}|x[a-z0-9]{6,24})$/, FIELD_RE = /^[a-zA-Z]{1,30}$/;
 const COLORS = ['#7a4e2d', '#3f5f86', '#9a4c3e', '#4f7a3a', '#7a3f86', '#b07a1e', '#2e7a78', '#86485f'];
 const EMOJIS = ['👵', '👴', '👩', '👨', '👧', '👦', '🧑', '👶', '🌻', '🌳', '⭐', '🍀', '🐞', '🐱', '🐶', '🎈'];
 const DEFAULT_PEOPLE = { S: { first: 'Filip', last: 'Mašek' }, D: { first: 'Natálie', last: 'Mašková' } };
@@ -270,7 +289,13 @@ function toast(msg, ms = 3500){
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const year = s => { const m = (s || '').match(/\d{4}/); return m ? m[0] : ''; };
-const filled = p => !!p && Object.keys(p).some(k => !META_KEYS.has(k) && k !== 'photo' && p[k]);
+const NOFILL = f => META_KEYS.has(f) || f === 'photo' || f === 'dead' || f === 'married' || f === 'marriages' || f.endsWith('Approx');
+const filled = p => !!p && Object.keys(p).some(k => !NOFILL(k) && p[k]);
+const APPROX_RE = /\b(asi|kolem|okolo|cca|přibl|zhruba)|~/i;
+function yearTxt(p, f){            // „1931“, nebo „~1930“ u přibližného data
+  const y = year(p && p[f]); if(!y) return '';
+  return (p[f + 'Approx'] === 'ano' || APPROX_RE.test(p[f]) ? '~' : '') + y;
+}
 const photoOK = u => typeof u === 'string' && (u.startsWith(PHOTO_PREFIX) || u.startsWith('data:image/'));
 const udaju = n => n + (n === 1 ? ' údaj' : n < 5 ? ' údaje' : ' údajů');
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -312,7 +337,7 @@ function pos(k){                // jen pro předky a jejich sourozence
 const male = k => k === 'S' || (k !== 'D' && (isX(k) ? (people[k] || {}).sex !== 'f' : +k % 2 === 0));
 
 // rejstřík vazeb – přestaví se před každým vykreslením
-let IDX = { sib: {}, kids: {}, sps: {}, pairs: [] }, ANC = {};
+let IDX = { sib: {}, kids: {}, sps: {}, pairs: [] }, ANC = {}, DATA = [], REL = new Set(['2', '3']);
 const xSort = (a, b) => ((+year(people[a].birthDate) || 99999) - (+year(people[b].birthDate) || 99999)) || ((+people[a].order || 0) - (+people[b].order || 0));
 function buildIndex(){
   ANC = {};
@@ -324,10 +349,22 @@ function buildIndex(){
     (m[q] = m[q] || []).push(k);
   }
   for(const m of [sib, kids, sps]) for(const q in m) m[q].sort(xSort);
+  IDX = { sib, kids, sps, pairs: [] };
+  // předkové s údaji nebo se sourozenci – podle nich se rozbalují starší generace
+  DATA = [];
+  for(const k in people) if(isNode(k) && +k >= 2 && (filled(people[k]) || sib[k])) DATA.push(+k);
+  for(const q in sib) if(+q >= 2 && !DATA.includes(+q)) DATA.push(+q);
+  // uzly, se kterými se počítají příbuzenské vztahy: zobrazené + vyplněné + jejich rodiče
+  const rel = new Set(['2', '3']);
+  const walk = n => { if(n >= 2) rel.add(String(n)); if(showParents(n)){ walk(2 * n); walk(2 * n + 1); } };
+  walk(1);
+  for(const d of DATA){ for(let m = d; m >= 2; m >>= 1) rel.add(String(m)); if(genOf(d) < MAX_GEN){ rel.add(String(2 * d)); rel.add(String(2 * d + 1)); } }
+  const pl = me()?.link; if(pl && isNode(pl)) for(let m = +pl; m >= 2; m >>= 1) rel.add(String(m));
+  REL = rel;
   const pairs = [];
-  for(let x = 2; x < 64; x++) pairs.push([String(x), String(x ^ 1)]);
+  for(const x of rel) pairs.push([x, String(+x ^ 1)]);
   for(const q in sps) for(const s of sps[q]) pairs.push([q, s], [s, q]);
-  IDX = { sib, kids, sps, pairs };
+  IDX.pairs = pairs;
 }
 const sibsOf = n => IDX.sib[n] || [];
 const kidsOf = k => IDX.kids[k] || [];
@@ -338,7 +375,7 @@ function parentsOf(k){
   if(kd === 'node' || kd === 'sib'){
     const n = kd === 'node' ? +k : +people[k].sibOf;
     if(kd === 'sib' && n === 1) return ['2', '3'];
-    return n < 128 ? [String(2 * n), String(2 * n + 1)] : [];
+    return [String(2 * n), String(2 * n + 1)].filter(x => REL.has(x));
   }
   if(kd === 'child'){ const q = people[k].childOf; return [q, ...spousesOf(q)]; }
   return [];
@@ -348,7 +385,7 @@ function ancOf(k){              // předkové osoby → cesta k nim
   const m = new Map([[k, [k]]]), qu = [k];
   while(qu.length){
     const c = qu.shift(), path = m.get(c);
-    if(path.length > 10) continue;
+    if(path.length > 40) continue;
     for(const p of parentsOf(c)) if(!m.has(p)){ m.set(p, [...path, p]); qu.push(p); }
   }
   return ANC[k] = m;
@@ -451,7 +488,8 @@ function chain(k){              // „otec dědečka z tátovy strany“, „bra
 const descr = k => cap(kidsLabel(k)) || (k === 'S' ? 'Syn' : 'Dcera');
 const me = () => profiles.find(p => p.id === ui.profile) || null;
 const viewerKey = () => { const l = me()?.link; return l && exists(l) ? l : null; };
-const label = k => cap(relation(viewerKey(), k) || kidsLabel(k) || (male(k) ? 'syn' : 'dcera'));
+const shortPra = s => s.replace(/^((?:pra){4,})(\S+)/i, (m, pr, w) => `${cap(w)} (${pr.length / 3}× pra)`);
+const label = k => shortPra(cap(relation(viewerKey(), k) || kidsLabel(k) || (male(k) ? 'syn' : 'dcera')));
 function fullName(k){ const p = people[k] || {}; return [p.first, p.last].filter(Boolean).join(' '); }
 const kidNames = () => [people.S?.first || 'Filip', people.D?.first || 'Natálie'].join(' a ');
 const myName = () => me()?.name || 'neznámý';
@@ -498,7 +536,7 @@ function updateMe(){
 }
 function linkCandidates(){
   const ks = ['S', 'D', '2', '3', '4', '5', '6', '7'];
-  for(let n = 8; n < 64; n++) if(filled(people[n])) ks.push(String(n));
+  for(const k in people) if(isNode(k) && +k >= 8 && filled(people[k])) ks.push(k);
   for(const k in people) if(isX(k) && exists(k)) ks.push(k);
   return ks;
 }
@@ -664,7 +702,7 @@ function joinChannel(){
     .subscribe(st => {
       if(c !== chan) return;
       const was = rtOk; rtOk = st === 'SUBSCRIBED';
-      if(rtOk){ lastTrack = 0; track(); if(!was) pull(); }
+      if(rtOk){ lastTrack = 0; trackedPerson = undefined; track(); if(!was) pull(); }
       else {
         lastPres = {}; others = []; updatePresenceUI();
         // spojení spadlo (výpadek sítě, server ho zavřel…) → za chvíli se připojíme znovu
@@ -675,21 +713,31 @@ function joinChannel(){
     });
 }
 // Polohu („kde právě píšu“) posíláme nejvýš ~3× za vteřinu – rychlé přeskakování mezi políčky se sloučí do jedné zprávy.
-// Server polohu doručuje se zpožděním ~1–2 s, proto ji navíc hned pošleme rychlou zprávou („field“).
-let trackT = null, lastTrack = 0, hintT = null;
+// „Kdo je online“ jde přes presence – Supabase ji ale přísně omezuje, proto ji posíláme jen při otevření/zavření
+// osoby a nejvýš jednou za 2 s. „Kdo píše do kterého políčka“ jde rychlou zprávou „field“, obnovovanou každé 4 s.
+let trackT = null, lastTrack = 0, hintT = null, trackedPerson, trackedProfile;
 function track(){
   if(!rtOk || !me()) return;
-  clearTimeout(trackT);
-  trackT = setTimeout(doTrack, Math.max(100, 400 - (Date.now() - lastTrack)));
   clearTimeout(hintT);
-  hintT = setTimeout(() => bcast('field', { s: session, field: myField, since: myFieldSince, person: current }), 60);
+  hintT = setTimeout(sendHint, 60);
+  const p = me(), sig = [p.id, p.name, p.color, p.emoji].join('|');
+  if(trackedPerson === current && trackedProfile === sig) return;
+  clearTimeout(trackT);
+  trackT = setTimeout(doTrack, Math.max(150, 2000 - (Date.now() - lastTrack)));
 }
+function sendHint(){ bcast('field', { s: session, field: myField, since: myFieldSince, person: current }); }
 function doTrack(){
   if(!rtOk || !me()) return;
   lastTrack = Date.now();
   const p = me();
-  chan.track({ pid: p.id, name: p.name, color: safeColor(p.color), emoji: p.emoji || '', person: current, field: myField, since: myFieldSince }).catch(()=>{});
+  trackedPerson = current; trackedProfile = [p.id, p.name, p.color, p.emoji].join('|');
+  chan.track({ pid: p.id, name: p.name, color: safeColor(p.color), emoji: p.emoji || '', person: current, field: null, since: 0 })
+    .catch(()=>{ trackedPerson = undefined; });
 }
+setInterval(() => {
+  if(rtOk && (myField || current)) sendHint();                       // „pořád tu píšu“
+  if(Object.keys(hints).length) applyOthers();                        // vypršelé zprávy
+}, 4000);
 function bcast(event, payload = {}){ if(rtOk) chan.send({ type: 'broadcast', event, payload }).catch(()=>{}); }
 let lastPres = {};
 const hints = {};
@@ -705,7 +753,8 @@ function applyOthers(){
     if(k === session) continue;
     const m = lastPres[k][lastPres[k].length - 1]; if(!m || !m.name) continue;
     const o = { ...m, s: k }, h = hints[k];
-    if(h && Date.now() - h.t < 6000){ o.field = h.field; o.since = h.since; o.person = h.person; }
+    if(h && Date.now() - h.t < 10000){ o.field = h.field; o.since = h.since; o.person = h.person; }
+    else if(h) delete hints[k];
     others.push(o);
   }
   if(myField){       // stejné políčko začali dva naráz → přednost má ten, kdo byl první
@@ -732,17 +781,18 @@ function onTyping({ key, field, value }){
 }
 
 /* ===== formulář ===== */
+const DATE_PH = 'např. 12. 3. 1931, jen 1931, nebo „asi 1930“';
+// Sekce s otázkou (Sňatek, Úmrtí) se rozbalí až po zaškrtnutí „ano“.
 const SECTIONS = [
   ['Základní údaje', [
     ['first','Jméno'], ['last','Příjmení'],
-    ['maiden','Rodné příjmení (za svobodna)','pokud se měnilo sňatkem'], ['nick','Přezdívka / jak se mu/jí říkalo'] ]],
+    ['maiden','Rodné příjmení (za svobodna)','pokud se měnilo sňatkem','full'] ]],
   ['Narození', [
-    ['birthDate','Datum narození','např. 12. 3. 1931 nebo jen 1931'], ['birthPlace','Místo narození','obec, okres'] ]],
-  ['Sňatek', [
-    ['marriageDate','Datum sňatku'], ['marriagePlace','Místo sňatku (obec, kostel)'],
-    ['spouse','Manžel / manželka','jméno, rok narození…','full', k => isX(k) || isKid(k)] ]],
+    ['birthDate','Datum narození',DATE_PH,'date'], ['birthPlace','Místo narození','obec, okres'] ]],
+  ['Sňatek', 'marriage', null, { flag: 'married', ask: k => male(k) ? 'Oženil se?' : 'Vdala se?' }],
   ['Úmrtí', [
-    ['deathDate','Datum úmrtí'], ['deathPlace','Místo úmrtí'], ['burial','Kde je pohřben/a','','full'] ], k => !isKid(k)],
+    ['deathDate','Datum úmrtí',DATE_PH,'date'], ['deathPlace','Místo úmrtí'], ['burial','Kde je pohřben/a','','full'] ],
+    null, { flag: 'dead', ask: k => male(k) ? 'Zemřel?' : 'Zemřela?' }],
   ['Život', [
     ['residence','Kde žil/a (bydliště)'], ['job','Povolání'],
     ['education','Vzdělání / škola'], ['religion','Náboženství'] ]],
@@ -751,11 +801,43 @@ const SECTIONS = [
   ['Poznámky', [
     ['notes','Příběhy, zajímavosti, co si pamatujete','','area'],
     ['sources','Odkud informace (kdo vyprávěl, matrika, doklady)','','area'],
+    ['nick','Přezdívka (starý zápis)','','', k => !!(people[k] || {}).nick],
     ['siblings','Původní poznámka o sourozencích','','area', k => !!(people[k] || {}).siblings],
     ['children','Původní poznámka o dětech','','area', k => !!(people[k] || {}).children] ]],
 ];
-const FIELD_LABEL = { photo: 'Fotka', sex: 'Bratr / sestra' };
-for(const [, fs] of SECTIONS) for(const [k, l] of fs) FIELD_LABEL[k] = l;
+// sňatky: první bez přípony, další s příponou B–E (marriageDateB…)
+const MAR_SUF = ['', 'B', 'C', 'D', 'E'], MAR_BASE = ['marriageDate', 'marriagePlace', 'spouse', 'marriageEnd'];
+const marFields = (k, s) => [
+  ['marriageDate' + s, 'Datum sňatku', DATE_PH, 'date'],
+  ['marriagePlace' + s, 'Místo sňatku (obec, kostel)'],
+  ...(s || isX(k) || isKid(k) ? [['spouse' + s, s ? 'S kým' : 'Manžel / manželka', 'jméno, rok narození…', 'full']] : []),
+  ['marriageEnd' + s, 'Konec manželství', 'např. rozvod 1975, ovdověl/a 1980…', 'full'] ];
+function marCount(k){
+  const p = people[k] || {};
+  let n = Math.max(1, Math.min(MAR_SUF.length, +p.marriages || 1));
+  MAR_SUF.forEach((s, i) => { if(MAR_BASE.some(b => p[b + s])) n = Math.max(n, i + 1); });
+  return n;
+}
+function hasFamily(k){          // kdo má dítě nebo manžela/ku, ten (logicky) uzavřel sňatek
+  const kd = kindOf(k);
+  return (kd === 'node' && +k >= 2) || kd === 'spouse' || spousesOf(k).length > 0 || kidsOf(k).length > 0;
+}
+function flagOn(k, flag){
+  const p = people[k] || {}, v = p[flag];
+  if(v === 'ano') return true;
+  if(v === 'ne') return false;
+  if(flag === 'dead') return ['deathDate', 'deathPlace', 'burial'].some(f => p[f]);
+  return hasFamily(k) || MAR_SUF.some(s => MAR_BASE.some(b => p[b + s]));
+}
+const FIELD_LABEL = { photo: 'Fotka', sex: 'Bratr / sestra', dead: 'Zemřel/a', married: 'Sňatek', marriages: 'Počet sňatků' };
+for(const [, fs] of SECTIONS) if(Array.isArray(fs)) for(const [k, l] of fs) FIELD_LABEL[k] = l;
+for(const [k, l] of marFields('x', '')) FIELD_LABEL[k] = l;
+function fieldLabel(f){
+  if(f.endsWith('Approx')) return fieldLabel(f.slice(0, -6)) + ' – přibližně';
+  const m = f.match(/^(marriageDate|marriagePlace|spouse|marriageEnd)([B-E])$/);
+  if(m) return `${MAR_SUF.indexOf(m[2]) + 1}. sňatek – ${m[1] === 'spouse' ? 'S kým' : FIELD_LABEL[m[1]]}`;
+  return FIELD_LABEL[f] || f;
+}
 
 function fieldHTML(k, [f, lab, ph = '', type = '', cond]){
   if(cond && !cond(k)) return '';
@@ -763,8 +845,32 @@ function fieldHTML(k, [f, lab, ph = '', type = '', cond]){
   const input = type === 'area'
     ? `<textarea id="f_${f}" data-k="${f}" placeholder="${esc(ph)}">${v}</textarea>`
     : `<input type="text" id="f_${f}" data-k="${f}" value="${v}" placeholder="${esc(ph)}" autocomplete="off">`;
-  return `<div class="fld ${type === 'area' || type === 'full' ? 'full' : ''}" data-f="${f}"><label for="f_${f}">${lab}</label>${input}<span class="lockb"></span></div>`;
+  const lbl = type === 'date'
+    ? `<div class="lrow"><label for="f_${f}">${lab}</label><label class="apx" title="Datum není přesné"><input type="checkbox" data-q="${f}Approx"> přibližně</label></div>`
+    : `<label for="f_${f}">${lab}</label>`;
+  return `<div class="fld ${type === 'area' || type === 'full' ? 'full' : ''}" data-f="${f}">${lbl}${input}<span class="lockb"></span></div>`;
 }
+function sectionHTML(k, [name, fields, cond, opt]){
+  if(cond && !cond(k)) return '';
+  let body;
+  if(fields === 'marriage'){
+    const n = marCount(k);
+    body = MAR_SUF.slice(0, n).map((s, i) => `${n > 1 ? `<div class="subt">${i + 1}. sňatek</div>` : ''}<div class="grid">${marFields(k, s).map(f => fieldHTML(k, f)).join('')}</div>`).join('')
+      + '<div class="row" style="margin-top:12px">'
+      + (n < MAR_SUF.length ? '<button class="btn sec small" id="newMar">+ Nový sňatek</button>' : '')
+      + (n > 1 && !MAR_BASE.some(b => (people[k] || {})[b + MAR_SUF[n - 1]]) ? '<button class="btn sec small" id="delMar">Odebrat prázdný sňatek</button>' : '')
+      + '</div>';
+  } else {
+    const h = fields.map(f => fieldHTML(k, f)).join(''); if(!h) return '';
+    body = `<div class="grid">${h}</div>`;
+  }
+  if(!opt) return `<fieldset><legend>${name}</legend>${body}</fieldset>`;
+  return `<fieldset data-sec="${opt.flag}"><legend>${name}</legend>
+    <label class="ask"><input type="checkbox" data-q="${opt.flag}"> ${opt.ask(k)}</label><span class="autoh"></span>
+    <div class="secbody">${body}</div></fieldset>`;
+}
+let dlgSig = '';
+const dialogSig = k => [k, marCount(k), isX(k)].join('|');
 const fieldEl = f => document.querySelector(`#dlg [data-k="${f}"]`);
 function openPerson(k){
   const dlg = $('#dlg'), first = !dlg.open;
@@ -781,10 +887,7 @@ function buildDialog(){
     <div class="dbody">
       <div id="dInfo"></div>
       <div id="dPhoto"></div>
-      ${SECTIONS.filter(s => !s[2] || s[2](k)).map(([name, fields]) => {
-        const h = fields.map(f => fieldHTML(k, f)).join('');
-        return h ? `<fieldset><legend>${name}</legend><div class="grid">${h}</div></fieldset>` : '';
-      }).join('')}
+      ${SECTIONS.map(sec => sectionHTML(k, sec)).join('')}
       <fieldset><legend>Rodina</legend><div id="dFam"></div></fieldset>
       <div class="saved" id="dSaved"></div>
       <div class="row" style="justify-content:center;margin-top:14px">
@@ -797,6 +900,20 @@ function buildDialog(){
     el.addEventListener('input', onFieldInput);
     el.addEventListener('blur', onFieldBlur);
   });
+  dlg.querySelectorAll('[data-q]').forEach(el => el.onchange = () => {
+    const q = el.dataset.q, flag = q === 'dead' || q === 'married';
+    setField(k, q, el.checked ? 'ano' : flag ? 'ne' : null);
+    refreshDialog(); scheduleRender();
+  });
+  const nm = dlg.querySelector('#newMar');
+  if(nm) nm.onclick = () => {
+    const n = marCount(k) + 1;
+    setField(k, 'marriages', String(n)); buildDialog();
+    const el = fieldEl('marriageDate' + MAR_SUF[n - 1]); if(el){ el.scrollIntoView({ block: 'center' }); el.focus(); }
+  };
+  const dm = dlg.querySelector('#delMar');
+  if(dm) dm.onclick = () => { leaveField(); setField(k, 'marriages', String(marCount(k) - 1)); buildDialog(); };
+  dlgSig = dialogSig(k);
   dlg.querySelector('#histBtn').onclick = () => openHistory(k);
   const del = dlg.querySelector('#delP');
   if(del) del.onclick = () => {
@@ -817,7 +934,17 @@ function refreshDialog(){       // obnoví vše kromě rozepsaného políčka
   const k = current, dlg = $('#dlg'); if(!k || !dlg.open && !dlg.innerHTML) return;
   buildIndex();
   if(!exists(k)){ closePerson(); return; }
+  if(dialogSig(k) !== dlgSig && !myField){ const t = dlg.scrollTop; buildDialog(); dlg.scrollTop = t; return; }
   const p = people[k] || {};
+  dlg.querySelectorAll('[data-q]').forEach(el => {
+    const q = el.dataset.q;
+    el.checked = q === 'dead' || q === 'married' ? flagOn(k, q) : p[q] === 'ano';
+  });
+  dlg.querySelectorAll('fieldset[data-sec]').forEach(fs => {
+    const f = fs.dataset.sec, on = flagOn(k, f);
+    fs.querySelector('.secbody').hidden = !on;
+    fs.querySelector('.autoh').textContent = f === 'married' && on && !p.married && hasFamily(k) ? 'má rodinu, proto zaškrtnuto' : '';
+  });
   const kl = chain(k), vk = viewerKey();
   const sub = isKid(k) ? fullName(k) : (vk === 'S' || vk === 'D') ? kl : `pro ${kidNames()}: ${kl}`;
   $('#dTop').innerHTML = `<div class="t"><h2>${esc(label(k))}</h2><div class="sub">${esc(sub)}</div></div><button class="btn" id="done">Hotovo</button>`;
@@ -901,10 +1028,10 @@ function setField(k, f, v){
 }
 function familyOf(k){
   const kd = kindOf(k), f = { par: [], sp: [], sib: [], kids: [] };
-  const lineKids = c => c === 1 ? ['S', 'D', ...sibsOf(1)] : c < 64 ? [String(c), ...sibsOf(c)] : [];
+  const lineKids = c => c === 1 ? ['S', 'D', ...sibsOf(1)] : [String(c), ...sibsOf(c)];
   if(kd === 'kid' || kd === 'node' || kd === 'sib'){
     const n = kd === 'node' ? +k : kd === 'kid' ? 1 : +people[k].sibOf;
-    if(2 * n < 64) f.par = [String(2 * n), String(2 * n + 1)];
+    if(genOf(n) < MAX_GEN) f.par = [String(2 * n), String(2 * n + 1)];
     f.sib = lineKids(n).filter(x => x !== k);
     if(kd === 'node'){ f.sp = [String(n ^ 1)]; f.kids = lineKids(n >> 1); }
     else { f.sp = spousesOf(k); f.kids = kidsOf(k); }
@@ -1026,7 +1153,7 @@ function histWhat(r){
     return !r.old ? `Přidána fotka ${im(r.new)}` : !r.new ? `Odebrána fotka ${im(r.old)}` : `Změněna fotka ${im(r.old)} → ${im(r.new)}`;
   }
   if(r.field === 'sex') return 'Změněno: ' + (r.new === 'f' ? 'sestra / žena' : 'bratr / muž');
-  return `<b>${esc(FIELD_LABEL[r.field] || r.field)}:</b> ${r.old ? `<s>${esc(short(r.old))}</s> → ` : ''}${r.new ? esc(short(r.new)) : '<i>smazáno</i>'}`;
+  return `<b>${esc(fieldLabel(r.field))}:</b> ${r.old ? `<s>${esc(short(r.old))}</s> → ` : ''}${r.new ? esc(short(r.new)) : '<i>smazáno</i>'}`;
 }
 async function openHistory(key){
   buildIndex();
@@ -1070,7 +1197,7 @@ function revert(r, key){
 /* ===== hledání ===== */
 function allKeys(){
   const ks = ['S', 'D'];
-  for(let n = 2; n < 64; n++) if(people[n]) ks.push(String(n));
+  for(const k in people) if(isNode(k) && +k >= 2) ks.push(k);
   for(const k in people) if(isX(k) && exists(k)) ks.push(k);
   return ks;
 }
@@ -1106,6 +1233,7 @@ function goTo(k){
   let a = k;
   for(let d = 0; d < 30 && (kindOf(a) === 'child' || kindOf(a) === 'spouse'); d++) a = kindOf(a) === 'child' ? people[a].childOf : people[a].spouseOf;
   const p = pos(a); if(!p) return;
+  if(ui.hideFrom && genOf(p.n) >= ui.hideFrom) ui.hideFrom = null;
   for(let m = p.n; m > 1; m >>= 1){ const c = m >> 1; if(genOf(c) >= BASE_G) ui.open[c] = true; }
   if(isX(k)) ui.showSibs = true;
   saveUI(); render(false);
@@ -1120,10 +1248,14 @@ $('#searchBtn').onclick = openSearch;
 
 /* ===== strom ===== */
 const hasData = n => filled(people[String(n)]) || sibsOf(n).length > 0;
-function anyAbove(n){ if(genOf(n) > MAX_G) return false; return hasData(n) || anyAbove(2 * n) || anyAbove(2 * n + 1); }
+function anyAbove(n){            // má n nebo někdo nad ním vyplněné údaje?
+  const gn = genOf(n);
+  return DATA.some(d => { const gd = genOf(d); return gd >= gn && (d >> (gd - gn)) === n; });
+}
 function showParents(n){
   const g = genOf(n);
-  if(g + 1 > MAX_G) return false;
+  if(g + 1 > MAX_GEN) return false;
+  if(ui.hideFrom && g + 1 >= ui.hideFrom) return false;
   if(g + 1 <= BASE_G) return true;
   return !!ui.open[n] || anyAbove(2 * n) || anyAbove(2 * n + 1);
 }
@@ -1199,8 +1331,8 @@ function layoutN(n){
 function cardHTML(key, x, y){
   const p = people[key], empty = !filled(p);
   const name = fullName(key) + (p && p.maiden ? ` (roz. ${p.maiden})` : '');
-  const by = p ? year(p.birthDate) : '', dy = p ? year(p.deathDate) : '';
-  const yrs = by || dy ? [by && '* ' + by, dy && '† ' + dy].filter(Boolean).join('   ') : (p && p.birthPlace ? esc(p.birthPlace) : '');
+  const by = yearTxt(p, 'birthDate'), dy = yearTxt(p, 'deathDate'), dead = dy || (p && flagOn(key, 'dead'));
+  const yrs = by || dead ? [by && '* ' + by, dead && ('† ' + dy).trim()].filter(Boolean).join('   ') : (p && p.birthPlace ? esc(p.birthPlace) : '');
   const ed = others.find(o => o.field && o.field.startsWith(key + '|'));
   const vw = others.filter(o => o.person === key && o !== ed);
   return `<div class="card ${male(key) ? 'm' : 'f'} ${empty ? 'empty' : ''} ${p && photoOK(p.photo) ? 'hasph' : ''}" data-n="${key}" style="left:${x - W / 2}px;top:${y}px">
@@ -1231,7 +1363,7 @@ function render(refit){
     if(it.spouse && at[it.spouse]) paths += `M${at[it.spouse].x + W / 2} ${y + H / 2}H${it.x - W / 2}`;
     if(it.line){
       const n = +it.key, gg = genOf(n);
-      if(gg >= BASE_G && gg < MAX_G){
+      if(gg >= BASE_G && gg < MAX_GEN && !(ui.hideFrom && gg + 1 >= ui.hideFrom)){
         const canHide = ui.open[n] && !anyAbove(2 * n) && !anyAbove(2 * n + 1);
         if(!showParents(n)) toggles += `<button class="tog" data-t="${n}" title="Ukázat rodiče" style="left:${it.x}px;top:${y - 34}px">▲</button>`;
         else if(canHide) toggles += `<button class="tog" data-t="${n}" title="Skrýt rodiče" style="left:${it.x}px;top:${y - 34}px">▼</button>`;
@@ -1265,9 +1397,42 @@ function render(refit){
   tree.innerHTML = `<svg width="${totalW}" height="${totalH}"><path d="${paths}"/></svg>` + cards + toggles;
   tree.dataset.w = totalW; tree.dataset.h = totalH;
   $('#prog').textContent = `vyplněno ${done} z ${count}`;
+  ROWY = {}; for(let r = maxRow; r >= minRow; r--) ROWY[r] = yOf(r);
+  TOPS = sh.items.filter(it => it.line && !showParents(+it.key)).map(it => +it.key);
+  renderGenbar();
   applyZoom();
   if(refit !== false) fit();
 }
+/* boční lišta generací – skrytí celé generace */
+let ROWY = {}, TOPS = [];
+function genName(r){
+  if(r === 0) return kidNames();
+  if(r === 1) return 'Rodiče';
+  if(r > 4) return `${r}. generace předků`;
+  if(r > 1) return 'Pra' + 'pra'.repeat(r - 2) + 'rodiče';
+  if(r === -1) return 'Jejich děti';
+  return 'Jejich ' + 'pra'.repeat(-r - 2) + 'vnoučata';
+}
+function renderGenbar(){
+  $('#genbar').innerHTML = Object.keys(ROWY).map(Number).sort((a, b) => b - a).map(r => `<div class="gen" data-r="${r}">
+    <span>${esc(genName(r))}</span>
+    ${r >= 1 ? `<button data-hide="${r}" title="Skrýt tuto a všechny starší generace">skrýt</button>` : ''}
+    ${ui.hideFrom && r === ui.hideFrom - 1 ? '<button data-show="1" title="Znovu ukázat skryté generace">▲ starší</button>' : ''}</div>`).join('');
+  placeGenbar();
+}
+function placeGenbar(){
+  const tree = $('#tree');
+  document.querySelectorAll('#genbar .gen').forEach(el => {
+    const y = tree.offsetTop + (ROWY[el.dataset.r] + H / 2) * zoom - vp.scrollTop;
+    el.style.top = y + 'px';
+    el.style.visibility = y < 14 || y > vp.clientHeight - 14 ? 'hidden' : '';
+  });
+}
+$('#genbar').addEventListener('click', e => {
+  const h = e.target.closest('[data-hide]'), s = e.target.closest('[data-show]');
+  if(h){ ui.hideFrom = +h.dataset.hide; saveUI(); render(); toast(`Skryto: ${genName(ui.hideFrom)} a starší. Vrátíte je tlačítkem „▲ starší“.`); }
+  if(s){ ui.hideFrom = null; saveUI(); render(); }
+});
 $('#tree').addEventListener('click', e => {
   if(dragMoved) return;
   const pl = e.target.closest('.plus');
@@ -1284,7 +1449,7 @@ function addOptions(k){
   const op = (t, key, reveal) => o.push({ t, key, reveal });
   const line = kd === 'node' ? +k : kd === 'kid' ? 1 : kd === 'sib' ? +people[k].sibOf : null;
   // rodiče
-  if(line !== null){ if(2 * line < 64){ op('Otec', String(2 * line), line); op('Matka', String(2 * line + 1), line); } }
+  if(line !== null){ if(genOf(line) < MAX_GEN){ op('Otec', String(2 * line), line); op('Matka', String(2 * line + 1), line); } }
   else if(kd === 'child'){
     const q = people[k].childOf, sp = spousesOf(q)[0];
     op(male(q) ? 'Otec' : 'Matka', q);
@@ -1347,25 +1512,36 @@ function addPerson(data){
 
 /* ===== zoom: tlačítka, kolečko myši, prsty; posun tažením myší ===== */
 const vp = $('#viewport');
+// Kolem stromu je volné místo (víc než půl obrazovky), takže jde strom odsunout kamkoli.
+let PADX = 0, PADY = 0;
 function applyZoom(){
   const tree = $('#tree'), stage = $('#stage');
+  PADX = Math.round(vp.clientWidth * 0.7); PADY = Math.round(vp.clientHeight * 0.7);
+  tree.style.left = PADX + 'px'; tree.style.top = PADY + 'px';
   tree.style.transform = `scale(${zoom})`;
-  stage.style.width = (tree.dataset.w * zoom + 48) + 'px';
-  stage.style.height = (tree.dataset.h * zoom + 54) + 'px';
+  stage.style.width = (tree.dataset.w * zoom + 2 * PADX) + 'px';
+  stage.style.height = (tree.dataset.h * zoom + 2 * PADY) + 'px';
+  placeGenbar();
 }
 function setZoom(z, ax, ay){
-  z = Math.max(0.2, Math.min(2.5, z));
+  z = Math.max(0.15, Math.min(2.5, z));
   if(ax == null){ ax = vp.clientWidth / 2; ay = vp.clientHeight / 2; }
-  const cx = (vp.scrollLeft + ax) / zoom, cy = (vp.scrollTop + ay) / zoom;
+  const cx = (vp.scrollLeft + ax - PADX) / zoom, cy = (vp.scrollTop + ay - PADY) / zoom;
   zoom = z; applyZoom();
-  vp.scrollLeft = cx * zoom - ax; vp.scrollTop = cy * zoom - ay;
+  vp.scrollLeft = cx * zoom + PADX - ax; vp.scrollTop = cy * zoom + PADY - ay;
+  placeGenbar();
 }
 function fit(){
   const tree = $('#tree'); if(!tree.dataset.w) return;
-  zoom = Math.max(0.3, Math.min(1.3, (vp.clientWidth - 48) / tree.dataset.w, (vp.clientHeight - 54) / tree.dataset.h));
+  const side = vp.clientWidth > 700 ? 150 : 40;      // místo pro boční lištu generací
+  zoom = Math.max(0.3, Math.min(1.3, (vp.clientWidth - side - 30) / tree.dataset.w, (vp.clientHeight - 60) / tree.dataset.h));
   applyZoom();
-  vp.scrollLeft = (vp.scrollWidth - vp.clientWidth) / 2; vp.scrollTop = vp.scrollHeight;
+  const tw = tree.dataset.w * zoom, th = tree.dataset.h * zoom;
+  vp.scrollLeft = PADX + tw / 2 - (vp.clientWidth + side) / 2;
+  vp.scrollTop = th + 60 <= vp.clientHeight ? PADY + th / 2 - vp.clientHeight / 2 : PADY + th - vp.clientHeight + 30;
+  placeGenbar();
 }
+vp.addEventListener('scroll', placeGenbar, { passive: true });
 $('#zin').onclick = () => setZoom(zoom * 1.25);
 $('#zout').onclick = () => setZoom(zoom / 1.25);
 $('#zfit').onclick = fit;
@@ -1408,10 +1584,10 @@ function openMenu(){
   m.innerHTML = `<div class="pad">
     <h2>Možnosti</h2>
     <h3>Ve stromu</h3>
-    <div class="hint">Nad pradědečky a prababičkami jsou šipky ▲ – klepnutím se ukážou jejich rodiče (až 2 generace navíc).
-      Strom jde přibližovat kolečkem myši nebo dvěma prsty a posouvat tažením.</div>
+    <div class="hint">Nad nejstaršími předky jsou šipky ▲ – klepnutím se ukážou jejich rodiče, a tak dál bez omezení.
+      Celou generaci skryjete tlačítkem „skrýt“ na levém okraji. Strom jde přibližovat kolečkem myši nebo dvěma prsty a posouvat tažením.</div>
     <div class="row" style="margin-top:10px">
-      <button class="btn sec" id="openAll">Ukázat všechny generace</button><button class="btn sec" id="closeAll">Skrýt prázdné</button>
+      <button class="btn sec" id="openAll">Ukázat o generaci víc</button><button class="btn sec" id="closeAll">Skrýt prázdné</button>
       <button class="btn sec" id="togSibs">${ui.showSibs ? 'Skrýt sourozence' : 'Ukázat sourozence'}</button></div>
     <h3>Historie</h3>
     <div class="hint">Každá změna se zapisuje – kdo, kdy a co změnil. Cokoli jde vrátit zpět, i odebranou osobu.</div>
@@ -1424,10 +1600,11 @@ function openMenu(){
     <div class="row end"><button class="btn" id="mClose">Zavřít</button></div>
   </div>`;
   m.querySelector('#openAll').onclick = () => {
-    const walk = n => { if(genOf(n) >= MAX_G) return; if(genOf(n) >= BASE_G) ui.open[n] = true; walk(2 * n); walk(2 * n + 1); };
-    walk(1); saveUI(); render(); m.close();
+    ui.hideFrom = null;
+    for(const n of TOPS) if(genOf(n) >= BASE_G - 1 && genOf(n) < MAX_GEN) ui.open[n] = true;
+    saveUI(); render(); m.close();
   };
-  m.querySelector('#closeAll').onclick = () => { ui.open = {}; saveUI(); render(); m.close(); };
+  m.querySelector('#closeAll').onclick = () => { ui.open = {}; ui.hideFrom = null; saveUI(); render(); m.close(); };
   m.querySelector('#togSibs').onclick = () => { ui.showSibs = !ui.showSibs; saveUI(); render(); m.close(); };
   m.querySelector('#hAll').onclick = () => { m.close(); openHistory(null); };
   m.querySelector('#exp').onclick = () => {
