@@ -200,6 +200,23 @@
   .hwhat s{color:var(--muted)}
   .hwhat img{width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle}
 
+  #panel.wide{width:min(900px,calc(100vw - 24px))}
+  .tlist{margin-top:12px;max-height:62vh;overflow:auto;border-top:1px solid var(--rule)}
+  .tlh{font-family:var(--serif);font-weight:600;font-size:18px;color:var(--accent);margin:16px 0 4px}
+  .tl{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);
+    background:none;padding:9px 6px;cursor:pointer;font-size:15.5px;line-height:1.35}
+  .tl:hover{background:var(--accent-soft)}
+  .tl .ic{width:24px;flex:none;text-align:center}
+  .tl .dt{width:118px;flex:none;color:var(--muted);font-size:14px}
+  .tl small{color:var(--muted)}
+  #map{height:min(64vh,620px);border-radius:10px;margin-top:10px;background:#e8e2d6}
+  #annv{position:absolute;right:12px;top:12px;z-index:4;background:var(--paper);border:1px solid var(--rule);border-radius:12px;
+    box-shadow:0 6px 24px rgba(60,40,20,.18);padding:12px 14px;max-width:min(380px,calc(100% - 24px));font-size:15px}
+  #annv .an{margin-top:6px;cursor:pointer}
+  #annv .an:hover{text-decoration:underline}
+  #annv small{color:var(--muted)}
+  #annv .x{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--muted);padding:0 4px}
+  #printTitle{display:none;font-family:var(--serif);font-size:20px;font-weight:600;margin:0 0 6px}
   #toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:100;
     background:var(--ink);color:#fff;padding:12px 18px;border-radius:10px;font-size:15px;max-width:calc(100vw - 30px);
     box-shadow:0 8px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
@@ -208,9 +225,10 @@
   #bigph img{max-width:92vw;max-height:88vh;display:block;border-radius:10px}
 
   @media print{
-    header,#profiles,#toast,#genbar{display:none!important} body{overflow:visible;background:#fff} #vwrap,#viewport{position:static;overflow:visible} .tog,.card .dots,.card .lock,.card .plus{display:none}
+    header,#profiles,#toast,#genbar,#annv{display:none!important} #printTitle{display:block} body{overflow:visible;background:#fff} #vwrap,#viewport{position:static;overflow:visible} .tog,.card .dots,.card .lock,.card .plus{display:none}
   }
 </style>
+<style id="pageStyle"></style>
 </head>
 <body>
 <header>
@@ -224,7 +242,8 @@
   <button class="hbtn" id="zin" aria-label="Přiblížit">+</button>
   <button class="hbtn" id="menuBtn" aria-label="Menu">☰</button>
 </header>
-<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div></div>
+<div id="printTitle"></div>
+<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div><div id="annv" hidden></div></div>
 
 <div id="profiles" hidden></div>
 <dialog id="dlg"></dialog>
@@ -234,6 +253,7 @@
 <dialog id="search"></dialog>
 <dialog id="bigph"></dialog>
 <dialog id="addm"></dialog>
+<dialog id="panel"></dialog>
 <div id="toast"></div>
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="importIn" accept="application/json,.json" hidden>
@@ -529,7 +549,7 @@ function renderProfiles(){
   const e = $('#pEdit'); if(e) e.onclick = () => { profEdit = !profEdit; renderProfiles(); };
   const bk = $('#pBack'); if(bk) bk.onclick = () => { el.hidden = true; };
 }
-function afterProfile(){ updateMe(); render(); track(); }
+function afterProfile(){ updateMe(); render(); track(); showAnnvBanner(); }
 function updateMe(){
   const p = me();
   $('#meBtn').innerHTML = p ? avatar(p) + `<span class="nm">${esc(p.name)} ▾</span>` : '<span class="nm">Vybrat profil</span>';
@@ -672,7 +692,7 @@ async function pull(){
     persist();
     if(profChanged || (!me() && !$('#profiles').hidden)) profilesChanged();
     if(changed){ render(false); if(current) refreshDialog(); }
-    if(firstPull){ firstPull = false; await migrateOld(); }
+    if(firstPull){ firstPull = false; await migrateOld(); showAnnvBanner(); }
   }catch(e){ console.warn(e); setOnline(false); if(!$('#profiles').hidden) renderProfiles(); }
   pulling = false;
   if(pullAgain){ pullAgain = false; pull(); }
@@ -949,7 +969,9 @@ function refreshDialog(){       // obnoví vše kromě rozepsaného políčka
   const sub = isKid(k) ? fullName(k) : (vk === 'S' || vk === 'D') ? kl : `pro ${kidNames()}: ${kl}`;
   $('#dTop').innerHTML = `<div class="t"><h2>${esc(label(k))}</h2><div class="sub">${esc(sub)}</div></div><button class="btn" id="done">Hotovo</button>`;
   $('#done').onclick = () => closePerson();
-  $('#dInfo').innerHTML = online === false ? `<div class="banner">Teď není internet – údaje se uloží v zařízení a odešlou se, až bude připojení.</div>` : '';
+  const myIss = issues().filter(i => i.k === k);
+  $('#dInfo').innerHTML = (online === false ? `<div class="banner">Teď není internet – údaje se uloží v zařízení a odešlou se, až bude připojení.</div>` : '')
+    + (myIss.length ? `<div class="banner" style="background:#fbecd9;color:#8a4b12">⚠ ${myIss.map(i => esc(i.msg)).join('<br>⚠ ')}</div>` : '');
   $('#dPhoto').innerHTML = `<div class="photo">
       ${photoOK(p.photo) ? `<img src="${esc(p.photo)}" alt="" id="phBig">` : `<div class="noph">👤</div>`}
       <div class="row">
@@ -1348,7 +1370,7 @@ let renderT = null;
 function scheduleRender(){ if(!renderT) renderT = setTimeout(() => { renderT = null; render(false); }, 300); }
 function render(refit){
   buildIndex();
-  const { sh } = layoutN(1);
+  const { sh } = layoutN(PRINT ? PRINT.root : 1);
   let minL = Infinity, maxR = -Infinity, maxRow = -Infinity, minRow = Infinity;
   for(const r in sh.C){ minL = Math.min(minL, sh.C[r][0]); maxR = Math.max(maxR, sh.C[r][1]); maxRow = Math.max(maxRow, +r); minRow = Math.min(minRow, +r); }
   shiftSh(sh, -minL);
@@ -1578,6 +1600,294 @@ vp.addEventListener('touchmove', e => {
 }, { passive: false });
 vp.addEventListener('touchend', e => { if(e.touches.length < 2) pinch = null; });
 
+/* ===== přehledy: časová osa, mapa míst, kontrola údajů, výročí, tisk větve ===== */
+const MON_GEN = ['ledna','února','března','dubna','května','června','července','srpna','září','října','listopadu','prosince'];
+const MON_NOM = ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+function parseDate(s){              // „12. 3. 1931“, „12. března 1931“, „1931-03-12“, „1931“ → {d, m, y}
+  if(!s) return null;
+  s = String(s).toLowerCase();
+  const y = (s.match(/(?:^|\D)(\d{4})(?!\d)/) || [])[1]; if(!y) return null;
+  const ok = (d, m) => d >= 1 && d <= 31 && m >= 1 && m <= 12;
+  let m = s.match(/(\d{1,2})\s*\.\s*(\d{1,2})\s*\.?\s*\d{4}/);
+  if(m && ok(+m[1], +m[2])) return { d: +m[1], m: +m[2], y: +y };
+  m = s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m && ok(+m[3], +m[2])) return { d: +m[3], m: +m[2], y: +m[1] };
+  m = s.match(/(\d{1,2})\s*\.\s*([a-zá-žěščřžýáíéúů]+)/i);
+  if(m){
+    let mi = MON_GEN.indexOf(m[2]); if(mi < 0) mi = MON_NOM.indexOf(m[2]);
+    if(mi >= 0 && ok(+m[1], mi + 1)) return { d: +m[1], m: mi + 1, y: +y };
+  }
+  return { y: +y };
+}
+const isApprox = (p, f) => !!p && !!p[f] && (p[f + 'Approx'] === 'ano' || APPROX_RE.test(p[f]));
+const fmtD = (d, approx) => (approx ? 'asi ' : '') + (d.d ? `${d.d}. ${d.m}. ${d.y}` : d.y);
+function allPeople(){
+  const ks = ['S', 'D'];
+  for(const k in people) if((isNode(k) && +k >= 2) || (isX(k) && exists(k))) ks.push(k);
+  return ks;
+}
+const pname = k => fullName(k) || label(k);
+const whoHTML = k => fullName(k) ? `<b>${esc(fullName(k))}</b> <small>${esc(label(k))}</small>` : `<b>${esc(label(k))}</b>`;
+const spouseKeyOf = k => { const kd = kindOf(k); return kd === 'node' ? String(+k ^ 1) : kd === 'spouse' ? people[k].spouseOf : spousesOf(k)[0] || null; };
+function bloodParents(k){
+  const kd = kindOf(k);
+  if(kd === 'kid') return ['2', '3'];
+  if(kd === 'node') return [String(2 * +k), String(2 * +k + 1)];
+  if(kd === 'sib'){ const n = +people[k].sibOf; return n === 1 ? ['2', '3'] : [String(2 * n), String(2 * n + 1)]; }
+  if(kd === 'child') return [people[k].childOf];
+  return [];
+}
+function openPanel(title, html, cls = ''){
+  const d = $('#panel');
+  d.className = cls;
+  d.innerHTML = `<div class="pad"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
+      <h2>${title}</h2><button class="btn sec small" id="pnClose">Zavřít</button></div>${html}</div>`;
+  d.querySelector('#pnClose').onclick = () => d.close();
+  d.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { d.close(); goTo(b.dataset.go); setTimeout(() => openPerson(b.dataset.go), 450); });
+  if(!d.open) d.showModal();
+  return d;
+}
+
+/* --- 4. časová osa --- */
+function events(){
+  const ev = [], seen = new Set();
+  for(const k of allPeople()){
+    const p = people[k] || {};
+    const b = parseDate(p.birthDate);
+    if(b) ev.push({ k, type: 'birth', d: b, approx: isApprox(p, 'birthDate'), place: p.birthPlace });
+    const dd = parseDate(p.deathDate);
+    if(dd && p.dead !== 'ne') ev.push({ k, type: 'death', d: dd, approx: isApprox(p, 'deathDate'), place: p.deathPlace, age: b ? dd.y - b.y : null });
+    MAR_SUF.forEach(s => {
+      const md = parseDate(p['marriageDate' + s]); if(!md) return;
+      const sk = !s ? spouseKeyOf(k) : null;
+      const other = sk && fullName(sk) ? pname(sk) : (p['spouse' + s] || '');
+      if(sk){ const sig = [k, sk].sort().join('+') + md.y; if(seen.has(sig)) return; seen.add(sig); }
+      ev.push({ k, type: 'mar', d: md, approx: isApprox(p, 'marriageDate' + s), place: p['marriagePlace' + s], other });
+    });
+  }
+  return ev.sort((a, b) => a.d.y - b.d.y || (a.d.m || 0) - (b.d.m || 0) || (a.d.d || 0) - (b.d.d || 0));
+}
+function openTimeline(){
+  buildIndex();
+  const ev = events();
+  let dec = null, html = '';
+  for(const e of ev){
+    const dc = Math.floor(e.d.y / 10) * 10;
+    if(dc !== dec){ dec = dc; html += `<div class="tlh">${dc}. léta</div>`; }
+    const m = male(e.k), who = whoHTML(e.k);
+    const txt = e.type === 'birth' ? `${m ? 'Narodil' : 'Narodila'} se ${who}`
+      : e.type === 'death' ? `${m ? 'Zemřel' : 'Zemřela'} ${who}${e.age != null && e.age >= 0 && e.age < 130 ? ` <small>ve věku ${e.age} let</small>` : ''}`
+      : `Sňatek: ${who}${e.other ? ' a ' + esc(e.other) : ''}`;
+    html += `<button class="tl" data-go="${e.k}"><span class="ic">${e.type === 'birth' ? '👶' : e.type === 'death' ? '✝' : '💍'}</span>
+      <span class="dt">${esc(fmtD(e.d, e.approx))}</span><span class="tx">${txt}${e.place ? `<small> · ${esc(e.place)}</small>` : ''}</span></button>`;
+  }
+  openPanel('Časová osa rodiny', ev.length ? `<div class="hint">Narození, sňatky a úmrtí seřazené podle let. Klepnutím na řádek se osoba ukáže ve stromu.</div><div class="tlist">${html}</div>`
+    : '<div class="hint">Zatím tu nic není – vyplňte u lidí data narození, sňatků a úmrtí.</div>', 'wide');
+}
+
+/* --- 5. mapa míst (OpenStreetMap) --- */
+const GEO_LS = 'rodokmen-geo';
+let geoCache = load(GEO_LS) || {}, leafletP = null, geoRun = 0;
+function loadLeaflet(){
+  if(window.L) return Promise.resolve();
+  return leafletP || (leafletP = new Promise((res, rej) => {
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'; document.head.appendChild(l);
+    const s = document.createElement('script'); s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    s.onload = res; s.onerror = () => { leafletP = null; rej(new Error('leaflet')); }; document.head.appendChild(s);
+  }));
+}
+function placeList(){
+  const P = {}, F = [['birthPlace', 'narození'], ['deathPlace', 'úmrtí'], ['burial', 'hrob'], ['residence', 'bydliště']];
+  for(const s of MAR_SUF) F.push(['marriagePlace' + s, 'sňatek']);
+  for(const k of allPeople()){
+    const p = people[k] || {};
+    for(const [f, what] of F){
+      const v = (p[f] || '').trim(); if(!v || (f === 'deathPlace' || f === 'burial') && p.dead === 'ne') continue;
+      const key = norm(v).replace(/\s+/g, ' ');
+      (P[key] = P[key] || { name: v, items: [] }).items.push({ k, what });
+    }
+  }
+  return P;
+}
+async function openMap(){
+  buildIndex();
+  const P = placeList(), keys = Object.keys(P);
+  const d = openPanel('Mapa míst', keys.length ? `<div class="hint" id="mapSt">Načítám mapu…</div><div id="map"></div>
+      <div class="hint" style="margin-top:8px;font-size:13px">Místa se na mapě hledají podle názvu přes OpenStreetMap. Když je bod špatně, upřesněte místo u osoby (např. „Lhota, okres Kolín“).</div>`
+    : '<div class="hint">Zatím nejsou vyplněná žádná místa (narození, sňatku, úmrtí, bydliště…).</div>', 'wide');
+  if(!keys.length) return;
+  try{ await loadLeaflet(); }catch(e){ $('#mapSt').textContent = 'Mapu se nepodařilo načíst – je připojení k internetu?'; return; }
+  const map = L.map('map', { scrollWheelZoom: true }).setView([49.8, 15.5], 7);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
+  const pts = [], missing = [], run = ++geoRun;
+  const addMarker = (key, ll) => {
+    const pl = P[key];
+    const html = `<b>${esc(pl.name)}</b><br>` + pl.items.map(i => `<a href="#" data-go="${i.k}">${esc(pname(i.k))}</a> <small>(${i.what})</small>`).join('<br>');
+    L.circleMarker(ll, { radius: 7 + Math.min(8, pl.items.length), color: '#7a4e2d', fillColor: '#c4796a', fillOpacity: .8, weight: 2 }).addTo(map).bindPopup(html);
+    pts.push(ll);
+  };
+  $('#map').addEventListener('click', e => {
+    const a = e.target.closest('[data-go]'); if(!a) return;
+    e.preventDefault(); d.close(); goTo(a.dataset.go); setTimeout(() => openPerson(a.dataset.go), 450);
+  });
+  setTimeout(() => map.invalidateSize(), 50);
+  let done = 0;
+  const status = () => { const st = $('#mapSt'); if(st) st.textContent = done < keys.length ? `Hledám místa na mapě… ${done} z ${keys.length}`
+    : `Na mapě: ${pts.length} míst${missing.length ? ` · nenalezeno: ${missing.join(', ')}` : ''}`; };
+  for(const key of keys){
+    if(run !== geoRun || !d.open) return;
+    let ll = geoCache[key];
+    if(ll === undefined){
+      try{
+        const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=cs&q=' + encodeURIComponent(P[key].name));
+        const j = await r.json();
+        ll = geoCache[key] = j[0] ? [+j[0].lat, +j[0].lon] : 0;
+        try{ localStorage.setItem(GEO_LS, JSON.stringify(geoCache)); }catch(e){}
+      }catch(e){ ll = 0; }
+      await new Promise(r => setTimeout(r, 1100));     // OpenStreetMap povoluje max. 1 dotaz za vteřinu
+    }
+    if(ll){ addMarker(key, ll); if(pts.length === 1) map.setView(ll, 9); else map.fitBounds(pts, { padding: [30, 30], maxZoom: 11 }); }
+    else missing.push(P[key].name);
+    done++; status();
+  }
+  status();
+}
+
+/* --- 6. kontrola údajů --- */
+function issues(){
+  const out = [], Y = (k, f) => { const d = parseDate((people[k] || {})[f]); return d ? d.y : null; };
+  const tol = (k, f) => isApprox(people[k], f) ? 3 : 0;
+  const who = q => fullName(q) ? ' ' + fullName(q) : '';
+  for(const k of allPeople()){
+    const p = people[k] || {}, b = Y(k, 'birthDate'), dd = Y(k, 'deathDate');
+    const g = (m, f) => male(k) ? m : f, add = msg => out.push({ k, msg });
+    if(p.deathDate && p.dead === 'ne') add(`Má vyplněné datum úmrtí, ale u otázky „${g('Zemřel?', 'Zemřela?')}“ je odškrtnuto.`);
+    if(b && dd && dd < b - tol(k, 'birthDate') - tol(k, 'deathDate')) add(`${g('Zemřel', 'Zemřela')} (${dd}) dřív, než ${g('se narodil', 'se narodila')} (${b}).`);
+    if(b && dd && dd - b > 110) add(`Podle dat ${g('se dožil', 'se dožila')} ${dd - b} let – není v datu chyba?`);
+    if(b && !p.deathDate && p.dead === 'ne' && new Date().getFullYear() - b > 105) add(`${g('Narozen', 'Narozena')} ${b} a u „${g('Zemřel?', 'Zemřela?')}“ je ne – opravdu ještě žije?`);
+    MAR_SUF.forEach((s, i) => {
+      const md = Y(k, 'marriageDate' + s); if(!md) return;
+      const t = (i ? `${i + 1}. sňatek` : 'Sňatek') + ` (${md})`;
+      if(b && md - b < 14 - tol(k, 'birthDate')) add(`${t} je ${md - b < 0 ? 'před narozením' : `už ve ${md - b} letech`} (${g('narozen', 'narozena')} ${b}).`);
+      if(dd && md > dd + tol(k, 'deathDate')) add(`${t} je až po úmrtí (${dd}).`);
+    });
+    for(const q of bloodParents(k)){
+      if(!exists(q)) continue;
+      const pb = Y(q, 'birthDate'), pd = Y(q, 'deathDate'), t = tol(k, 'birthDate') + tol(q, 'birthDate');
+      const nar = g('Narodil', 'Narodila');
+      if(b && pb && b - pb < 13 - t) add(b < pb ? `${nar} se (${b}) dřív než ${g('jeho', 'její')} ${male(q) ? 'otec' : 'matka'}${who(q)} (${pb}).`
+        : `${nar} se (${b}), když bylo ${male(q) ? 'otci' : 'matce'}${who(q)} jen ${b - pb} let.`);
+      if(b && pb && !male(q) && b - pb > 55 + t) add(`${nar} se (${b}), když bylo matce${who(q)} ${b - pb} let – není v datu chyba?`);
+      if(b && pd && b > pd + (male(q) ? 1 : 0) + t + tol(q, 'deathDate')) add(`${nar} se (${b}) až po smrti ${male(q) ? 'otce' : 'matky'}${who(q)} (${pd}).`);
+    }
+    const sk = kindOf(k) === 'node' && +k % 2 === 0 ? String(+k + 1) : null;      // manželé ve stromu: stejný rok sňatku?
+    if(sk){ const a = Y(k, 'marriageDate'), c = Y(sk, 'marriageDate'); if(a && c && a !== c) add(`Rok sňatku (${a}) se liší od údaje u manželky${who(sk)} (${c}).`); }
+  }
+  return out;
+}
+function openIssues(){
+  buildIndex();
+  const is = issues();
+  openPanel('Kontrola údajů', is.length ? `<div class="hint">Stránka porovnala data narození, sňatků a úmrtí. Nemusí jít o chybu – jen se vyplatí to zkontrolovat.</div>
+    <div class="tlist">${is.map(i => `<button class="tl" data-go="${i.k}"><span class="ic">⚠</span>
+      <span class="tx">${whoHTML(i.k)}<br>${esc(i.msg)}</span></button>`).join('')}</div>`
+    : '<div class="hint">✓ Nenašla jsem žádné nesrovnalosti v datech.</div>', 'wide');
+}
+
+/* --- 9. výročí a narozeniny --- */
+function anniversaries(days){
+  const out = [], today = new Date(); today.setHours(0, 0, 0, 0);
+  const next = d => {
+    let t = new Date(today.getFullYear(), d.m - 1, d.d);
+    if(t < today) t = new Date(today.getFullYear() + 1, d.m - 1, d.d);
+    return { t, n: t.getFullYear() - d.y, inDays: Math.round((t - today) / 864e5) };
+  };
+  const round = n => n > 0 && (n % 5 === 0 || n === 1);
+  const seen = new Set();
+  for(const k of allPeople()){
+    const p = people[k] || {}, alive = !flagOn(k, 'dead');
+    const b = parseDate(p.birthDate);
+    if(b && b.d && !isApprox(p, 'birthDate')){
+      const o = next(b);
+      if(o.inDays <= days && o.n > 0){
+        if(alive) out.push({ k, ...o, icon: '🎂', txt: `${o.n}. narozeniny` });
+        else if(o.n % 10 === 0) out.push({ k, ...o, icon: '🕯', txt: `${o.n} let od narození` });
+      }
+    }
+    const dd = parseDate(p.deathDate);
+    if(!alive && dd && dd.d && !isApprox(p, 'deathDate')){
+      const o = next(dd); if(o.inDays <= days && round(o.n)) out.push({ k, ...o, icon: '🕯', txt: `${o.n === 1 ? 'rok' : o.n + ' let'} od úmrtí` });
+    }
+    MAR_SUF.forEach(s => {
+      const md = parseDate(p['marriageDate' + s]); if(!md || !md.d || isApprox(p, 'marriageDate' + s)) return;
+      const sk = !s ? spouseKeyOf(k) : null;
+      if(sk){ const sig = [k, sk].sort().join('+'); if(seen.has(sig)) return; seen.add(sig); }
+      const o = next(md);
+      if(o.inDays <= days && round(o.n)) out.push({ k, ...o, icon: '💍', txt: `${o.n}. výročí svatby${sk && fullName(sk) ? ' s ' + pname(sk) : p['spouse' + s] ? ' s ' + p['spouse' + s] : ''}` });
+    });
+  }
+  return out.sort((a, b) => a.inDays - b.inDays);
+}
+const whenTxt = n => n === 0 ? 'dnes' : n === 1 ? 'zítra' : `za ${n} ${n < 5 ? 'dny' : 'dní'}`;
+const annRow = a => `<button class="tl" data-go="${a.k}"><span class="ic">${a.icon}</span><span class="dt">${whenTxt(a.inDays)}<br><small>${a.t.getDate()}. ${a.t.getMonth() + 1}.</small></span>
+  <span class="tx">${whoHTML(a.k)}<br>${esc(a.txt)}</span></button>`;
+function openAnniversaries(){
+  buildIndex();
+  const an = anniversaries(90);
+  openPanel('Výročí a narozeniny', an.length ? `<div class="hint">Na příštích 90 dní: narozeniny žijících, kulatá výročí svateb a vzpomínky na zesnulé.
+    Počítá se jen s přesnými daty (den, měsíc i rok).</div><div class="tlist">${an.map(annRow).join('')}</div>`
+    : '<div class="hint">Na příštích 90 dní nic. Výročí se počítají jen z přesných dat (např. 12. 3. 1931).</div>', 'wide');
+}
+function showAnnvBanner(){
+  const el = $('#annv'), day = new Date().toDateString();
+  if(!me() || ui.annvSeen === day){ el.hidden = true; return; }
+  buildIndex();
+  const an = anniversaries(7);
+  if(!an.length){ el.hidden = true; return; }
+  el.innerHTML = `<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><b>🎉 Tento týden</b><button class="x" id="annvX" title="Skrýt do zítřka">×</button></div>
+    ${an.slice(0, 4).map(a => `<div class="an" data-k="${a.k}">${a.icon} <b>${esc(pname(a.k))}</b> – ${esc(a.txt)} <small>(${whenTxt(a.inDays)})</small></div>`).join('')}
+    <button class="btn sec small" id="annvAll" style="margin-top:8px">Všechna výročí</button>`;
+  el.hidden = false;
+  el.querySelector('#annvX').onclick = () => { ui.annvSeen = day; saveUI(); el.hidden = true; };
+  el.querySelector('#annvAll').onclick = openAnniversaries;
+  el.querySelectorAll('.an').forEach(a => a.onclick = () => goTo(a.dataset.k));
+}
+
+/* --- 7. tisk jedné větve --- */
+let PRINT = null;
+const PAPER = { a4p: ['A4 na výšku', 210, 297, 'A4 portrait'], a4l: ['A4 na šířku', 297, 210, 'A4 landscape'],
+  a3l: ['A3 na šířku', 420, 297, 'A3 landscape'], a2l: ['A2 na šířku (plakát)', 594, 420, 'A2 landscape'] };
+function openPrint(){
+  buildIndex();
+  const roots = [[1, 'Celý rodokmen'], [2, 'Tátova strana'], [3, 'Mámina strana'], [4, ''], [5, ''], [6, ''], [7, '']];
+  const st = { root: 1, paper: 'a4l' };
+  const d = openPanel('Vytisknout / uložit jako PDF', `
+    <label>Co vytisknout</label><div class="roles">${roots.map(([n, t]) => {
+      const k = String(n);
+      return `<button class="role ${n === 1 ? '' : male(k) ? 'm' : 'f'} ${n === 1 ? 'sel' : ''}" data-root="${n}">
+        <b>${esc(t || label(k) + ' a předci')}</b><span>${esc(n === 1 ? 'všechny generace' : n > 3 ? fullName(k) || descr(k) : 'předci, sourozenci a jejich rodiny')}</span></button>`; }).join('')}</div>
+    <label>Papír</label><div class="roles">${Object.entries(PAPER).map(([id, [t]]) => `<button class="role ${id === 'a4l' ? 'sel' : ''}" data-paper="${id}"><b>${t}</b></button>`).join('')}</div>
+    <div class="hint" style="margin-top:10px">Strom se zmenší, aby se vešel na jednu stránku. V okně tisku pak můžete zvolit i „Uložit jako PDF“.</div>
+    <div class="row end"><button class="btn" id="doPrint">🖨 Vytisknout</button></div>`);
+  d.querySelectorAll('[data-root]').forEach(b => b.onclick = () => { st.root = +b.dataset.root; d.querySelectorAll('[data-root]').forEach(x => x.classList.toggle('sel', x === b)); });
+  d.querySelectorAll('[data-paper]').forEach(b => b.onclick = () => { st.paper = b.dataset.paper; d.querySelectorAll('[data-paper]').forEach(x => x.classList.toggle('sel', x === b)); });
+  d.querySelector('#doPrint').onclick = () => { d.close(); doPrint(st.root, st.paper); };
+}
+function doPrint(root, paper){
+  const [pt, w, h, css] = PAPER[paper];
+  const title = root === 1 ? 'Rodokmen' : root === 2 ? 'Rodokmen – tátova strana' : root === 3 ? 'Rodokmen – mámina strana' : `Rodokmen – ${label(String(root))}${fullName(String(root)) ? ' ' + fullName(String(root)) : ''} a předci`;
+  PRINT = { root };
+  render(false);
+  $('#printTitle').textContent = `${title} · ${new Date().toLocaleDateString('cs-CZ')}`;
+  $('#pageStyle').textContent = `@page{size:${css};margin:10mm}`;
+  const px = 96 / 25.4, tree = $('#tree'), stage = $('#stage');
+  const zp = Math.min(1.2, (w - 20) * px / tree.dataset.w, (h - 32) * px / tree.dataset.h);
+  tree.style.left = '0px'; tree.style.top = '0px'; tree.style.transform = `scale(${zp})`;
+  stage.style.width = tree.dataset.w * zp + 'px'; stage.style.height = tree.dataset.h * zp + 'px';
+  setTimeout(() => window.print(), 200);
+}
+window.addEventListener('afterprint', () => { if(!PRINT) return; PRINT = null; render(false); fit(); });
+
 /* ===== menu ===== */
 function openMenu(){
   const m = $('#menu');
@@ -1589,6 +1899,11 @@ function openMenu(){
     <div class="row" style="margin-top:10px">
       <button class="btn sec" id="openAll">Ukázat o generaci víc</button><button class="btn sec" id="closeAll">Skrýt prázdné</button>
       <button class="btn sec" id="togSibs">${ui.showSibs ? 'Skrýt sourozence' : 'Ukázat sourozence'}</button></div>
+    <h3>Přehledy</h3>
+    <div class="row" style="margin-top:6px">
+      <button class="btn sec" id="mTl">📅 Časová osa</button><button class="btn sec" id="mMap">🗺 Mapa míst</button>
+      <button class="btn sec" id="mIss">⚠ Kontrola údajů${(() => { buildIndex(); const n = issues().length; return n ? ` (${n})` : ''; })()}</button>
+      <button class="btn sec" id="mAnn">🎂 Výročí a narozeniny</button></div>
     <h3>Historie</h3>
     <div class="hint">Každá změna se zapisuje – kdo, kdy a co změnil. Cokoli jde vrátit zpět, i odebranou osobu.</div>
     <div class="row" style="margin-top:10px"><button class="btn sec" id="hAll">🕓 Historie změn celého rodokmenu</button></div>
@@ -1596,7 +1911,7 @@ function openMenu(){
     <div class="hint">Všechno se ukládá automaticky do společné databáze – ostatní vidí změny hned.
       Do jednoho políčka může psát vždy jen jeden člověk; jakmile z něj klikne pryč, uvolní se pro ostatní.</div>
     <div class="row" style="margin-top:10px"><button class="btn sec" id="exp">Stáhnout zálohu</button>
-      <button class="btn sec" id="imp">Nahrát zálohu</button><button class="btn sec" id="print">Vytisknout / PDF</button></div>
+      <button class="btn sec" id="imp">Nahrát zálohu</button><button class="btn sec" id="print">🖨 Vytisknout / PDF…</button></div>
     <div class="row end"><button class="btn" id="mClose">Zavřít</button></div>
   </div>`;
   m.querySelector('#openAll').onclick = () => {
@@ -1615,14 +1930,18 @@ function openMenu(){
     document.body.appendChild(a); a.click(); a.remove();
   };
   m.querySelector('#imp').onclick = () => { m.close(); $('#importIn').click(); };
-  m.querySelector('#print').onclick = () => { m.close(); setTimeout(() => { fit(); window.print(); }, 300); };
+  m.querySelector('#print').onclick = () => { m.close(); openPrint(); };
+  m.querySelector('#mTl').onclick = () => { m.close(); openTimeline(); };
+  m.querySelector('#mMap').onclick = () => { m.close(); openMap(); };
+  m.querySelector('#mIss').onclick = () => { m.close(); openIssues(); };
+  m.querySelector('#mAnn').onclick = () => { m.close(); openAnniversaries(); };
   m.querySelector('#mClose').onclick = () => m.close();
   m.showModal();
 }
 $('#menuBtn').onclick = openMenu;
 
 /* ===== start ===== */
-window.addEventListener('resize', () => { clearTimeout(window._rt); window._rt = setTimeout(fit, 200); });
+window.addEventListener('resize', () => { if(PRINT) return; clearTimeout(window._rt); window._rt = setTimeout(fit, 200); });
 updateMe();
 render();
 if(!me()) showProfiles(true);
