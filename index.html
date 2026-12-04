@@ -60,6 +60,19 @@
   .gen button{border:0;background:var(--accent-soft);color:var(--accent);border-radius:999px;font-size:12px;font-weight:600;
     padding:3px 9px;cursor:pointer}
   .gen button:hover{background:var(--accent);color:#fff}
+  .gen button.more{background:var(--accent);color:#fff}
+  #genBtn{display:none;position:absolute;left:10px;bottom:max(14px,env(safe-area-inset-bottom));z-index:4;border:1px solid var(--rule);
+    background:rgba(255,252,246,.96);color:var(--ink);border-radius:999px;padding:9px 14px;font:600 14px var(--sans);
+    box-shadow:0 2px 8px rgba(80,55,30,.18);cursor:pointer}
+  #genBtn .cnt{background:var(--accent);color:#fff;border-radius:999px;padding:1px 7px;font-size:12px;margin-left:4px}
+  @media (max-width:700px){ #genbar{display:none} #genBtn{display:block} }
+  .glist{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+  .grow{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--paper)}
+  .grow .gn{flex:1;font-weight:600}
+  .grow.off{opacity:.55;background:transparent}
+  .grow.off .gn{text-decoration:line-through}
+  .grow button{border:0;border-radius:999px;padding:7px 13px;font:600 13px var(--sans);cursor:pointer;background:var(--accent-soft);color:var(--accent)}
+  .grow.off button{background:var(--accent);color:#fff}
   #viewport.grabbing{cursor:grabbing}
   #stage{position:relative;margin:0 auto}
   #tree{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -225,7 +238,8 @@
   #bigph img{max-width:92vw;max-height:88vh;display:block;border-radius:10px}
 
   @media print{
-    header,#profiles,#toast,#genbar,#annv{display:none!important} #printTitle{display:block} body{overflow:visible;background:#fff} #vwrap,#viewport{position:static;overflow:visible} .tog,.card .dots,.card .lock,.card .plus{display:none}
+    header,#profiles,#toast,#genbar,#annv{display:none!important} #printTitle{display:block} body{overflow:visible;background:#fff} #vwrap,#viewport{position:static;overflow:visible} .tog,.card .dots,.card .lock,.card .plus,#genBtn{display:none!important}
+    html,body{height:auto} #stage{margin:0 auto} .card .add{visibility:hidden} .card{box-shadow:none}
   }
 </style>
 <style id="pageStyle"></style>
@@ -243,7 +257,7 @@
   <button class="hbtn" id="menuBtn" aria-label="Menu">☰</button>
 </header>
 <div id="printTitle"></div>
-<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div><div id="annv" hidden></div></div>
+<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div><button id="genBtn" hidden></button><div id="annv" hidden></div></div>
 
 <div id="profiles" hidden></div>
 <dialog id="dlg"></dialog>
@@ -1277,7 +1291,8 @@ function anyAbove(n){            // má n nebo někdo nad ním vyplněné údaje
 function showParents(n){
   const g = genOf(n);
   if(g + 1 > MAX_GEN) return false;
-  if(ui.hideFrom && g + 1 >= ui.hideFrom) return false;
+  if(PRINT && PRINT.noEmpty) return anyAbove(2 * n) || anyAbove(2 * n + 1);
+  if(ui.hideFrom && !PRINT && g + 1 >= ui.hideFrom) return false;
   if(g + 1 <= BASE_G) return true;
   return !!ui.open[n] || anyAbove(2 * n) || anyAbove(2 * n + 1);
 }
@@ -1296,9 +1311,10 @@ function needRight(a, b, gap){        // o kolik posunout b doprava, aby leželo
 }
 function blockShape(k, row, par, depth = 0){   // osoba + manžel(ka) vedle + jejich děti pod nimi
   const sh = shapeNew(); addCard(sh, k, 0, row, par);
-  const sps = spousesOf(k);
+  const fam = !PRINT || PRINT.who === 'all';
+  const sps = fam ? spousesOf(k) : [];
   sps.forEach((s, i) => addCard(sh, s, (i + 1) * (W + GAPX), row, null, { spouse: k }));
-  const ks = depth < 12 ? kidsOf(k) : [];
+  const ks = fam && depth < 12 ? kidsOf(k) : [];
   if(ks.length){
     let cs = null;
     for(const c of ks){
@@ -1313,7 +1329,7 @@ function blockShape(k, row, par, depth = 0){   // osoba + manžel(ka) vedle + je
 }
 function groupShape(n){               // předek + jeho sourozenci (otcova strana vlevo, matčina vpravo)
   const row = genOf(n), par = showParents(n) ? 'P' + n : 'G' + n;
-  const sibs = ui.showSibs ? sibsOf(n) : [];
+  const sibs = PRINT ? (PRINT.who === 'direct' ? [] : sibsOf(n)) : ui.showSibs ? sibsOf(n) : [];
   let sh = null;
   if(n === 1){
     for(const k of ['S', 'D', ...sibs]){
@@ -1421,12 +1437,21 @@ function render(refit){
   $('#prog').textContent = `vyplněno ${done} z ${count}`;
   ROWY = {}; for(let r = maxRow; r >= minRow; r--) ROWY[r] = yOf(r);
   TOPS = sh.items.filter(it => it.line && !showParents(+it.key)).map(it => +it.key);
+  if(!PRINT){
+    FULLTOP = maxRow;
+    if(ui.hideFrom){                         // kolik generací je skrytých?
+      const hf = ui.hideFrom; ui.hideFrom = null;
+      const L = layoutN(1).sh; FULLTOP = Math.max(...Object.keys(L.C).map(Number));
+      ui.hideFrom = hf;
+      if(FULLTOP < hf){ ui.hideFrom = null; saveUI(); }
+    }
+  }
   renderGenbar();
   applyZoom();
   if(refit !== false) fit();
 }
 /* boční lišta generací – skrytí celé generace */
-let ROWY = {}, TOPS = [];
+let ROWY = {}, TOPS = [], FULLTOP = 0;
 function genName(r){
   if(r === 0) return kidNames();
   if(r === 1) return 'Rodiče';
@@ -1439,7 +1464,10 @@ function renderGenbar(){
   $('#genbar').innerHTML = Object.keys(ROWY).map(Number).sort((a, b) => b - a).map(r => `<div class="gen" data-r="${r}">
     <span>${esc(genName(r))}</span>
     ${r >= 1 ? `<button data-hide="${r}" title="Skrýt tuto a všechny starší generace">skrýt</button>` : ''}
-    ${ui.hideFrom && r === ui.hideFrom - 1 ? '<button data-show="1" title="Znovu ukázat skryté generace">▲ starší</button>' : ''}</div>`).join('');
+    ${ui.hideFrom && r === ui.hideFrom - 1 ? `<button class="more" data-show="1" title="Ukázat ještě jednu starší generaci: ${esc(genName(ui.hideFrom))}">▲ ${esc(genName(ui.hideFrom))}</button>` : ''}</div>`).join('');
+  const hid = ui.hideFrom ? FULLTOP - ui.hideFrom + 1 : 0, gb = $('#genBtn');
+  gb.hidden = false;
+  gb.innerHTML = `☰ Generace${hid > 0 ? `<span class="cnt">${hid} skryt${hid === 1 ? 'á' : hid < 5 ? 'é' : 'ých'}</span>` : ''}`;
   placeGenbar();
 }
 function placeGenbar(){
@@ -1452,9 +1480,30 @@ function placeGenbar(){
 }
 $('#genbar').addEventListener('click', e => {
   const h = e.target.closest('[data-hide]'), s = e.target.closest('[data-show]');
-  if(h){ ui.hideFrom = +h.dataset.hide; saveUI(); render(); toast(`Skryto: ${genName(ui.hideFrom)} a starší. Vrátíte je tlačítkem „▲ starší“.`); }
-  if(s){ ui.hideFrom = null; saveUI(); render(); }
+  if(h){ ui.hideFrom = +h.dataset.hide; saveUI(); render(); toast(`Skryto: ${genName(ui.hideFrom)} a starší. Zpět je vracíte po jedné tlačítkem „▲“.`); }
+  if(s) showOneMore();
 });
+function showOneMore(){          // vrátí jen jednu (nejbližší) skrytou generaci
+  if(!ui.hideFrom) return;
+  ui.hideFrom = ui.hideFrom + 1 > FULLTOP ? null : ui.hideFrom + 1;
+  saveUI(); render();
+}
+function openGenSheet(){         // mobil: seznam generací s tlačítky
+  const rows = [];
+  for(let r = FULLTOP; r >= 1; r--) rows.push(r);
+  const hf = ui.hideFrom;
+  const d = openPanel('Generace', `<div class="hint">Skrytím generace schováte i všechny starší. Vracet je můžete po jedné.</div>
+    <div class="glist">${rows.map(r => {
+      const off = hf && r >= hf;
+      const btn = !off ? `<button data-gh="${r}">skrýt</button>` : r === hf ? `<button data-gs="1">ukázat</button>` : '';
+      return `<div class="grow ${off ? 'off' : ''}"><span class="gn">${esc(genName(r))}</span>${btn}</div>`; }).join('')}
+      <div class="grow"><span class="gn">${esc(genName(0))}</span></div></div>
+    ${hf ? '<div class="row end"><button class="btn sec" id="gAll">Ukázat všechny</button></div>' : ''}`);
+  d.querySelectorAll('[data-gh]').forEach(b => b.onclick = () => { ui.hideFrom = +b.dataset.gh; saveUI(); render(); openGenSheet(); });
+  d.querySelectorAll('[data-gs]').forEach(b => b.onclick = () => { showOneMore(); openGenSheet(); });
+  const all = d.querySelector('#gAll'); if(all) all.onclick = () => { ui.hideFrom = null; saveUI(); render(); openGenSheet(); };
+}
+$('#genBtn').onclick = openGenSheet;
 $('#tree').addEventListener('click', e => {
   if(dragMoved) return;
   const pl = e.target.closest('.plus');
@@ -1537,6 +1586,7 @@ const vp = $('#viewport');
 // Kolem stromu je volné místo (víc než půl obrazovky), takže jde strom odsunout kamkoli.
 let PADX = 0, PADY = 0;
 function applyZoom(){
+  if(PRINT) return;
   const tree = $('#tree'), stage = $('#stage');
   PADX = Math.round(vp.clientWidth * 0.7); PADY = Math.round(vp.clientHeight * 0.7);
   tree.style.left = PADX + 'px'; tree.style.top = PADY + 'px';
@@ -1555,8 +1605,15 @@ function setZoom(z, ax, ay){
 }
 function fit(){
   const tree = $('#tree'); if(!tree.dataset.w) return;
-  const side = vp.clientWidth > 700 ? 150 : 40;      // místo pro boční lištu generací
+  const side = vp.clientWidth > 700 ? 150 : 0;      // místo pro boční lištu generací
   zoom = Math.max(0.3, Math.min(1.3, (vp.clientWidth - side - 30) / tree.dataset.w, (vp.clientHeight - 60) / tree.dataset.h));
+  const me = vp.clientWidth <= 700 && $('#tree .card[data-n="' + (viewerKey() || 'S') + '"]');
+  if(me && zoom < 0.7){                // mobil: radši čitelné karty kolem „mě“ než celý strom v miniatuře
+    zoom = 0.7; applyZoom();
+    vp.scrollLeft = PADX + (me.offsetLeft + W / 2) * zoom - vp.clientWidth / 2;
+    vp.scrollTop = PADY + (me.offsetTop + H) * zoom - vp.clientHeight * 0.7;
+    placeGenbar(); return;
+  }
   applyZoom();
   const tw = tree.dataset.w * zoom, th = tree.dataset.h * zoom;
   vp.scrollLeft = PADX + tw / 2 - (vp.clientWidth + side) / 2;
@@ -1855,38 +1912,61 @@ function showAnnvBanner(){
 
 /* --- 7. tisk jedné větve --- */
 let PRINT = null;
-const PAPER = { a4p: ['A4 na výšku', 210, 297, 'A4 portrait'], a4l: ['A4 na šířku', 297, 210, 'A4 landscape'],
-  a3l: ['A3 na šířku', 420, 297, 'A3 landscape'], a2l: ['A2 na šířku (plakát)', 594, 420, 'A2 landscape'] };
+const PAPER = { a4: ['A4', 210, 297], a3: ['A3', 297, 420], a2: ['A2 (plakát)', 420, 594] };
+const WHO = [['all', 'Všichni', 'předci, sourozenci i jejich rodiny'], ['sibs', 'Předci a sourozenci', 'bez manželů a dětí sourozenců'],
+  ['direct', 'Jen přímí předci', 'rodiče, prarodiče, prarodiče…']];
 function openPrint(){
   buildIndex();
   const roots = [[1, 'Celý rodokmen'], [2, 'Tátova strana'], [3, 'Mámina strana'], [4, ''], [5, ''], [6, ''], [7, '']];
-  const st = { root: 1, paper: 'a4l' };
+  const st = { root: 1, paper: 'a4', who: 'all', noEmpty: true, orient: 'auto' };
+  const grp = (attr, items, cur) => `<div class="roles">${items.map(([id, t, sub, cls]) =>
+    `<button class="role ${cls || ''} ${String(id) === String(cur) ? 'sel' : ''}" data-${attr}="${id}"><b>${esc(t)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</button>`).join('')}</div>`;
   const d = openPanel('Vytisknout / uložit jako PDF', `
-    <label>Co vytisknout</label><div class="roles">${roots.map(([n, t]) => {
-      const k = String(n);
-      return `<button class="role ${n === 1 ? '' : male(k) ? 'm' : 'f'} ${n === 1 ? 'sel' : ''}" data-root="${n}">
-        <b>${esc(t || label(k) + ' a předci')}</b><span>${esc(n === 1 ? 'všechny generace' : n > 3 ? fullName(k) || descr(k) : 'předci, sourozenci a jejich rodiny')}</span></button>`; }).join('')}</div>
-    <label>Papír</label><div class="roles">${Object.entries(PAPER).map(([id, [t]]) => `<button class="role ${id === 'a4l' ? 'sel' : ''}" data-paper="${id}"><b>${t}</b></button>`).join('')}</div>
-    <div class="hint" style="margin-top:10px">Strom se zmenší, aby se vešel na jednu stránku. V okně tisku pak můžete zvolit i „Uložit jako PDF“.</div>
+    <label>Která část</label>${grp('root', roots.map(([n, t]) => { const k = String(n);
+      return [n, t || label(k) + ' a předci', n === 1 ? 'všechny generace' : n > 3 ? fullName(k) || descr(k) : '', n === 1 ? '' : male(k) ? 'm' : 'f']; }), 1)}
+    <label>Koho zahrnout</label>${grp('who', WHO, 'all')}
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="pEmpty" checked style="width:20px;height:20px"><label for="pEmpty" style="margin:0;text-transform:none;letter-spacing:0;font-size:15px;color:var(--ink)">Vynechat prázdné předky (bez údajů)</label></div>
+    <label>Papír</label>${grp('paper', Object.entries(PAPER).map(([id, [t]]) => [id, t]), 'a4')}
+    <label>Orientace</label>${grp('orient', [['auto', 'Automaticky', 'podle tvaru stromu'], ['portrait', 'Na výšku'], ['landscape', 'Na šířku']], 'auto')}
+    <div class="hint" id="pInfo" style="margin-top:10px"></div>
     <div class="row end"><button class="btn" id="doPrint">🖨 Vytisknout</button></div>`);
-  d.querySelectorAll('[data-root]').forEach(b => b.onclick = () => { st.root = +b.dataset.root; d.querySelectorAll('[data-root]').forEach(x => x.classList.toggle('sel', x === b)); });
-  d.querySelectorAll('[data-paper]').forEach(b => b.onclick = () => { st.paper = b.dataset.paper; d.querySelectorAll('[data-paper]').forEach(x => x.classList.toggle('sel', x === b)); });
-  d.querySelector('#doPrint').onclick = () => { d.close(); doPrint(st.root, st.paper); };
+  const info = () => { const r = printPlan(st); d.querySelector('#pInfo').textContent =
+    `${r.count} ${r.count === 1 ? 'osoba' : r.count < 5 ? 'osoby' : 'osob'} · ${PAPER[st.paper][0]} ${r.land ? 'na šířku' : 'na výšku'} · karty v ${Math.round(r.z * 100)} % velikosti`
+    + (r.z < 0.45 ? ' – na tento papír vychází hodně malé, zkuste větší papír nebo méně lidí.' : '. V okně tisku můžete zvolit i „Uložit jako PDF“.'); };
+  for(const k of ['root', 'who', 'paper', 'orient'])
+    d.querySelectorAll(`[data-${k}]`).forEach(b => b.onclick = () => { st[k] = k === 'root' ? +b.dataset[k] : b.dataset[k];
+      d.querySelectorAll(`[data-${k}]`).forEach(x => x.classList.toggle('sel', x === b)); info(); });
+  d.querySelector('#pEmpty').onchange = e => { st.noEmpty = e.target.checked; info(); };
+  d.querySelector('#doPrint').onclick = () => { d.close(); doPrint(st); };
+  info();
 }
-function doPrint(root, paper){
-  const [pt, w, h, css] = PAPER[paper];
+function printPlan(st){          // rozvrhne strom pro tisk a spočítá nejlepší orientaci a měřítko
+  const keep = PRINT;
+  PRINT = { root: st.root, who: st.who, noEmpty: st.noEmpty };
+  const { sh } = layoutN(st.root);
+  PRINT = keep;
+  let minL = Infinity, maxR = -Infinity, minRow = Infinity, maxRow = -Infinity;
+  for(const r in sh.C){ minL = Math.min(minL, sh.C[r][0]); maxR = Math.max(maxR, sh.C[r][1]); minRow = Math.min(minRow, +r); maxRow = Math.max(maxRow, +r); }
+  const tw = maxR - minL, th = (maxRow - minRow) * ROWH + H, mm = 96 / 25.4;
+  const [, a, b] = PAPER[st.paper];
+  const zOf = (pw, ph) => Math.min(3, (pw - 16) * mm / tw, (ph - 30) * mm / th);
+  const zp = zOf(a, b), zl = zOf(b, a);
+  const land = st.orient === 'landscape' || (st.orient === 'auto' && zl > zp);
+  return { count: sh.items.length, land, z: land ? zl : zp, pw: land ? b : a, ph: land ? a : b };
+}
+function doPrint(st){
+  const root = st.root, plan = printPlan(st);
   const title = root === 1 ? 'Rodokmen' : root === 2 ? 'Rodokmen – tátova strana' : root === 3 ? 'Rodokmen – mámina strana' : `Rodokmen – ${label(String(root))}${fullName(String(root)) ? ' ' + fullName(String(root)) : ''} a předci`;
-  PRINT = { root };
+  PRINT = { root, who: st.who, noEmpty: st.noEmpty };
   render(false);
   $('#printTitle').textContent = `${title} · ${new Date().toLocaleDateString('cs-CZ')}`;
-  $('#pageStyle').textContent = `@page{size:${css};margin:10mm}`;
-  const px = 96 / 25.4, tree = $('#tree'), stage = $('#stage');
-  const zp = Math.min(1.2, (w - 20) * px / tree.dataset.w, (h - 32) * px / tree.dataset.h);
-  tree.style.left = '0px'; tree.style.top = '0px'; tree.style.transform = `scale(${zp})`;
-  stage.style.width = tree.dataset.w * zp + 'px'; stage.style.height = tree.dataset.h * zp + 'px';
-  setTimeout(() => window.print(), 200);
+  $('#pageStyle').textContent = `@page{size:${plan.pw}mm ${plan.ph}mm;margin:8mm}`;
+  const tree = $('#tree'), stage = $('#stage'), z = plan.z;
+  tree.style.left = '0px'; tree.style.top = '0px'; tree.style.transform = `scale(${z})`;
+  stage.style.width = tree.dataset.w * z + 'px'; stage.style.height = tree.dataset.h * z + 'px';
+  setTimeout(() => window.print(), 250);
 }
-window.addEventListener('afterprint', () => { if(!PRINT) return; PRINT = null; render(false); fit(); });
+window.addEventListener('afterprint', () => { if(!PRINT) return; PRINT = null; $('#pageStyle').textContent = ''; render(false); fit(); });
 
 /* ===== menu ===== */
 function openMenu(){
