@@ -77,7 +77,13 @@
   .card.hasph .rel,.card.hasph .nm{padding-right:38px}
   .card .lock{position:absolute;left:0;right:0;bottom:0;color:#fff;font-size:12px;
     padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .card .dots{position:absolute;right:5px;bottom:5px;display:flex;gap:2px}
+  .card .dots{position:absolute;right:32px;bottom:5px;display:flex;gap:2px}
+  .card .plus{position:absolute;right:4px;bottom:4px;width:26px;height:26px;border-radius:50%;border:1px solid var(--line);
+    background:var(--paper);color:var(--accent);font-size:18px;font-weight:600;line-height:1;padding:0;cursor:pointer;z-index:2;
+    display:flex;align-items:center;justify-content:center}
+  .card .plus:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .famrow{margin-bottom:10px}
+  .famt{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
   .tog{position:absolute;width:44px;height:26px;margin-left:-22px;border-radius:999px;border:1px solid var(--line);
     background:var(--paper);color:var(--muted);font-size:13px;cursor:pointer;padding:0;z-index:1}
 
@@ -183,7 +189,7 @@
   #bigph img{max-width:92vw;max-height:88vh;display:block;border-radius:10px}
 
   @media print{
-    header,#profiles,#toast{display:none!important} body{overflow:visible;background:#fff} #viewport{overflow:visible} .tog,.card .dots,.card .lock{display:none}
+    header,#profiles,#toast{display:none!important} body{overflow:visible;background:#fff} #viewport{overflow:visible} .tog,.card .dots,.card .lock,.card .plus{display:none}
   }
 </style>
 </head>
@@ -208,6 +214,7 @@
 <dialog id="hist"></dialog>
 <dialog id="search"></dialog>
 <dialog id="bigph"></dialog>
+<dialog id="addm"></dialog>
 <div id="toast"></div>
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="importIn" accept="application/json,.json" hidden>
@@ -223,7 +230,7 @@ const W = 156, H = 98, GAPX = 16, ROWH = 150;
 const BASE_G = 3;   // vždy zobrazeno: až po prarodiče dětí
 const MAX_G = 5;    // + 2 generace navíc (rozbalovací)
 const LS = 'rodokmen-v3', LS_UI = 'rodokmen-ui3', LS_OLD = 'rodokmen-v2', LS_MIG = 'rodokmen-migrated';
-const META_KEYS = new Set(['sibOf', 'sex', 'order']);
+const META_KEYS = new Set(['sibOf', 'childOf', 'spouseOf', 'sex', 'order']);
 const KEY_RE = /^(S|D|[0-9]{1,3}|x[a-z0-9]{6,24})$/, FIELD_RE = /^[a-zA-Z]{1,30}$/;
 const COLORS = ['#7a4e2d', '#3f5f86', '#9a4c3e', '#4f7a3a', '#7a3f86', '#b07a1e', '#2e7a78', '#86485f'];
 const EMOJIS = ['👵', '👴', '👩', '👨', '👧', '👦', '🧑', '👶', '🌻', '🌳', '⭐', '🍀', '🐞', '🐱', '🐶', '🎈'];
@@ -270,29 +277,104 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 
 /* ===== vztahy ===== */
 // Předkové: děti (S = Filip, D = Natálie) = uzel 1, otec uzlu n = 2n, matka = 2n+1.
-// Sourozenci mají klíč „x…“ a v datech sibOf = číslo uzlu, jehož jsou sourozenci.
+// Ostatní lidé mají klíč „x…“ a v datech jednu vazbu:
+//   sibOf = číslo uzlu (sourozenec předka), childOf = klíč rodiče, spouseOf = klíč manžela/manželky.
 const isKid = k => k === 'S' || k === 'D';
-const isSib = k => k[0] === 'x';
+const isX = k => k[0] === 'x';
+const isNode = k => /^\d+$/.test(k);
 const genOf = n => 31 - Math.clz32(n);
-function pos(k){
-  if(isKid(k)) return { n: 1, sib: false };
-  if(/^\d+$/.test(k)) return { n: +k, sib: false };
-  const p = people[k];
-  return p && p.sibOf && /^\d+$/.test(p.sibOf) ? { n: +p.sibOf, sib: true } : null;
+function kindOf(k){
+  if(!k) return null;
+  if(isKid(k)) return 'kid';
+  if(isNode(k)) return 'node';
+  const p = people[k]; if(!p) return null;
+  if(p.sibOf && isNode(p.sibOf)) return 'sib';
+  if(p.childOf && KEY_RE.test(p.childOf)) return 'child';
+  if(p.spouseOf && KEY_RE.test(p.spouseOf)) return 'spouse';
+  return null;
 }
-const male = k => k === 'S' || (k !== 'D' && (isSib(k) ? (people[k] || {}).sex !== 'f' : +k % 2 === 0));
-const exists = k => !!k && (!isSib(k) || (!!pos(k) && !gone.has(k)));
+const isSib = k => kindOf(k) === 'sib';
+function exists(k, d = 0){
+  const kd = kindOf(k);
+  if(kd === 'kid' || kd === 'node') return true;
+  if(!kd || gone.has(k) || d > 30) return false;
+  if(kd === 'sib') return true;
+  const q = kd === 'child' ? people[k].childOf : people[k].spouseOf;
+  return !isNode(q) && exists(q, d + 1);      // děti předků jsou „sourozenci“, manželé předků jsou uzly
+}
+function pos(k){                // jen pro předky a jejich sourozence
+  const kd = kindOf(k);
+  if(kd === 'kid') return { n: 1, sib: false };
+  if(kd === 'node') return { n: +k, sib: false };
+  if(kd === 'sib') return { n: +people[k].sibOf, sib: true };
+  return null;
+}
+const male = k => k === 'S' || (k !== 'D' && (isX(k) ? (people[k] || {}).sex !== 'f' : +k % 2 === 0));
 
+// rejstřík vazeb – přestaví se před každým vykreslením
+let IDX = { sib: {}, kids: {}, sps: {}, pairs: [] }, ANC = {};
+const xSort = (a, b) => ((+year(people[a].birthDate) || 99999) - (+year(people[b].birthDate) || 99999)) || ((+people[a].order || 0) - (+people[b].order || 0));
+function buildIndex(){
+  ANC = {};
+  const sib = {}, kids = {}, sps = {};
+  for(const k in people){
+    if(!isX(k) || !exists(k)) continue;
+    const p = people[k], kd = kindOf(k);
+    const [m, q] = kd === 'sib' ? [sib, p.sibOf] : kd === 'child' ? [kids, p.childOf] : [sps, p.spouseOf];
+    (m[q] = m[q] || []).push(k);
+  }
+  for(const m of [sib, kids, sps]) for(const q in m) m[q].sort(xSort);
+  const pairs = [];
+  for(let x = 2; x < 64; x++) pairs.push([String(x), String(x ^ 1)]);
+  for(const q in sps) for(const s of sps[q]) pairs.push([q, s], [s, q]);
+  IDX = { sib, kids, sps, pairs };
+}
+const sibsOf = n => IDX.sib[n] || [];
+const kidsOf = k => IDX.kids[k] || [];
+const spousesOf = k => IDX.sps[k] || [];
+function parentsOf(k){
+  const kd = kindOf(k);
+  if(kd === 'kid') return ['2', '3'];
+  if(kd === 'node' || kd === 'sib'){
+    const n = kd === 'node' ? +k : +people[k].sibOf;
+    if(kd === 'sib' && n === 1) return ['2', '3'];
+    return n < 128 ? [String(2 * n), String(2 * n + 1)] : [];
+  }
+  if(kd === 'child'){ const q = people[k].childOf; return [q, ...spousesOf(q)]; }
+  return [];
+}
+function ancOf(k){              // předkové osoby → cesta k nim
+  if(ANC[k]) return ANC[k];
+  const m = new Map([[k, [k]]]), qu = [k];
+  while(qu.length){
+    const c = qu.shift(), path = m.get(c);
+    if(path.length > 10) continue;
+    for(const p of parentsOf(c)) if(!m.has(p)){ m.set(p, [...path, p]); qu.push(p); }
+  }
+  return ANC[k] = m;
+}
+function blood(V, T){           // pokrevní příbuznost: a = generací nahoru ke společnému předkovi, b = dolů
+  const av = ancOf(V), at = ancOf(T); let best = null;
+  for(const [key, pv] of av){
+    const pt = at.get(key); if(!pt) continue;
+    const s = pv.length + pt.length;
+    if(!best || s < best.s) best = { s, a: pv.length - 1, b: pt.length - 1, pv, pt };
+  }
+  return best;
+}
 const up = (k, m) => k === 1 ? (m ? 'otec' : 'matka') : k === 2 ? (m ? 'dědeček' : 'babička') : 'pra' + 'pra'.repeat(k - 3) + (m ? 'dědeček' : 'babička');
 const down = (k, m) => k === 1 ? (m ? 'syn' : 'dcera') : k === 2 ? (m ? 'vnuk' : 'vnučka') : 'pra'.repeat(k - 2) + (m ? 'vnuk' : 'vnučka');
-function kin(a, b, m){         // a = o kolik generací nahoru ke společným předkům, b = o kolik dolů
+function kin(bl, m){
+  const { a, b } = bl;
   if(a === 0) return down(b, m);
   if(b === 0) return up(a, m);
   if(a === 1 && b === 1) return m ? 'bratr' : 'sestra';
   if(b === 1) return 'pra'.repeat(a - 2) + (m ? 'strýc' : 'teta');
   if(a === 1) return 'pra'.repeat(b - 2) + (m ? 'synovec' : 'neteř');
-  if(a === 2 && b === 2) return m ? 'bratranec' : 'sestřenice';
-  return '';
+  if(a === b) return (m ? 'bratranec' : 'sestřenice') + (a > 2 ? ` z ${a - 1}. kolene` : '');
+  if(b > a){ const q = bl.pt ? bl.pt[b - a] : null; return down(b - a, m) + ' ' + genit(kin({ a, b: a }, q ? male(q) : true)); }
+  const p = bl.pv ? bl.pv[a - b] : null;
+  return kin({ a: b, b }, m) + ' ' + genit(up(a - b, p ? male(p) : true));
 }
 const GENT = { otec:'otce', matka:'matky', 'dědeček':'dědečka', 'babička':'babičky', 'manžel':'manžela', 'manželka':'manželky',
   'zeť':'zetě', snacha:'snachy', syn:'syna', dcera:'dcery', vnuk:'vnuka', 'vnučka':'vnučky', bratr:'bratra', sestra:'sestry',
@@ -300,55 +382,67 @@ const GENT = { otec:'otce', matka:'matky', 'dědeček':'dědečka', 'babička':'
   'tchán':'tchána', 'tchyně':'tchyně', 'švagr':'švagra', 'švagrová':'švagrové' };
 const genit = s => s.replace(/^(\S*?)(otec|matka|dědeček|babička|manželka|manžel|zeť|snacha|syn|dcera|vnučka|vnuk|bratranec|bratr|sestřenice|sestra|strýc|teta|synovec|neteř|tchán|tchyně|švagrová|švagr)(?=\s|$)/,
   (m, pre, w) => pre + GENT[w]);
-
-function blood(V, T){          // pokrevní příbuznost → [a, b] nebo null
-  const pv = pos(V), pt = pos(T); if(!pv || !pt) return null;
-  const v = pv.n, t = pt.n, gv = genOf(v), gt = genOf(t);
-  if(!pt.sib && gt > gv && (t >> (gt - gv)) === v) return [gt - gv, 0];
-  if(!pv.sib && gv > gt && (v >> (gv - gt)) === t) return [0, gv - gt];
-  if(v === t) return [1, 1];
-  if(gt > gv && (t >> (gt - gv)) === v) return [gt - gv + 1, 1];
-  if(gv > gt && (v >> (gv - gt)) === t) return [1, gv - gt + 1];
-  return null;
-}
-function relation(V, T){       // jak se T jmenuje z pohledu V
-  if(!V || !exists(V)) return '';
+function relation(V, T){        // jak se T jmenuje z pohledu V
+  if(!V || !T || !exists(V) || !exists(T)) return '';
   if(V === T) return 'já';
-  const b = blood(V, T); if(b) return kin(b[0], b[1], male(T));
+  const b = blood(V, T); if(b) return kin(b, male(T));
   let best = null, bestD = 1e9;          // přes manželský pár x – y
-  for(let x = 2; x < 64; x++){
-    const xk = String(x), yk = String(x ^ 1);
-    const bx = xk === V ? [0, 0] : blood(V, xk); if(!bx) continue;
-    const by = yk === T ? [0, 0] : blood(yk, T); if(!by) continue;
-    const d = bx[0] + bx[1] + by[0] + by[1];
+  for(const [xk, yk] of IDX.pairs){
+    const bx = xk === V ? { a: 0, b: 0 } : blood(V, xk); if(!bx) continue;
+    const by = yk === T ? { a: 0, b: 0 } : blood(yk, T); if(!by) continue;
+    const d = bx.a + bx.b + by.a + by.b;
     if(d < bestD){ bestD = d; best = [xk, yk, bx, by]; }
   }
-  if(!best) return '';
-  const [xk, yk, bx, by] = best, ym = male(yk);
-  let sp;
-  if(bx[0] === 0 && bx[1] === 0) sp = ym ? 'manžel' : 'manželka';
-  else if(bx[0] === 0 && bx[1] === 1) sp = ym ? 'zeť' : 'snacha';
-  else if(bx[0] === 1 && bx[1] === 1) sp = ym ? 'švagr' : 'švagrová';
-  else { const t = kin(bx[0], bx[1], male(xk)); if(!t) return ''; sp = (ym ? 'manžel ' : 'manželka ') + genit(t); }
-  if(by[0] === 0 && by[1] === 0) return sp;
-  if(bx[0] === 0 && bx[1] === 0){
-    if(by[0] === 1 && by[1] === 0) return male(T) ? 'tchán' : 'tchyně';
-    if(by[0] === 1 && by[1] === 1) return male(T) ? 'švagr' : 'švagrová';
+  if(!best){        // manžel(ka) někoho, kdo je s námi příbuzný jen přes sňatek: „manžel švagrové“
+    if(kindOf(T) !== 'spouse' || kindOf(V) === 'spouse') return '';
+    const r = relation(V, people[T].spouseOf);
+    return r && r !== 'já' ? (male(T) ? 'manžel ' : 'manželka ') + genit(r) : '';
   }
-  const t = kin(by[0], by[1], male(T)); if(!t) return '';
+  const [xk, yk, bx, by] = best, ym = male(yk), self = by.a === 0 && by.b === 0;
+  let sp;
+  if(bx.a === 0 && bx.b === 0) sp = ym ? 'manžel' : 'manželka';
+  else if(bx.a === 0 && bx.b === 1) sp = ym ? 'zeť' : 'snacha';
+  else if(bx.a === 1 && bx.b === 1) sp = ym ? 'švagr' : 'švagrová';
+  else if(self && bx.b === 1) return kin({ a: bx.a, b: 1 }, ym);          // manželka strýce = teta
+  else { const t = kin(bx, male(xk)); if(!t) return ''; sp = (ym ? 'manžel ' : 'manželka ') + genit(t); }
+  if(self) return sp;
+  if(bx.a === 0 && bx.b === 0){
+    if(by.a === 1 && by.b === 0) return male(T) ? 'tchán' : 'tchyně';
+    if(by.a === 1 && by.b === 1) return male(T) ? 'švagr' : 'švagrová';
+  }
+  const t = kin(by, male(T)); if(!t) return '';
   return t + ' ' + genit(sp);
 }
 const side = n => { const g = genOf(n); return g < 2 ? '' : (n >> (g - 1)) === 2 ? 'z tátovy strany' : 'z máminy strany'; };
 const sideOf = n => { const g = genOf(n); return g < 1 ? '' : (n >> (g - 1)) === 2 ? 'z tátovy strany' : 'z máminy strany'; };
-function kidsLabel(k){         // popis vůči dětem (Filip a Natálie)
-  const p = pos(k); if(!p) return '';
-  const m = male(k), g = genOf(p.n);
-  if(!p.sib) return p.n === 1 ? '' : up(g, m) + (side(p.n) ? ' ' + side(p.n) : '');
-  if(p.n === 1) return m ? 'bratr' : 'sestra';
-  return kin(g + 1, 1, m) + ' ' + sideOf(p.n);
+function sideKey(k){            // ze které strany rodiny osoba je (podle nejbližšího předka ve stromu)
+  if(kindOf(k) === 'spouse') k = people[k].spouseOf;
+  let best = 99, sides = new Set();
+  for(const a of ancOf(k).keys()){
+    if(!isNode(a) || +a < 2) continue;
+    const g = genOf(+a);
+    if(g < best){ best = g; sides = new Set([sideOf(+a)]); } else if(g === best) sides.add(sideOf(+a));
+  }
+  return sides.size === 1 ? [...sides][0] : '';
 }
-function chain(k){             // „otec dědečka z tátovy strany“, „bratr otce“
-  const p = pos(k); if(!p) return '';
+function kidsLabel(k){          // popis vůči dětem (Filip a Natálie)
+  const kd = kindOf(k); if(!kd) return '';
+  const m = male(k);
+  if(kd === 'kid') return '';
+  if(kd === 'node'){ const n = +k; return up(genOf(n), m) + (side(n) ? ' ' + side(n) : ''); }
+  if(kd === 'sib'){ const n = +people[k].sibOf; return n === 1 ? (m ? 'bratr' : 'sestra') : kin({ a: genOf(n) + 1, b: 1 }, m) + ' ' + sideOf(n); }
+  const rS = relation('S', k), rD = relation('D', k);
+  if(rS === rD){ const s = sideKey(k); return rS + (rS && s ? ' ' + s : ''); }
+  return rS ? `${rS} (pro ${people.S?.first || 'Filip'})` : rD;
+}
+function chain(k){              // „otec dědečka z tátovy strany“, „bratr otce“, „syn – Karel Novák“
+  const kd = kindOf(k); if(!kd) return '';
+  if(kd === 'child' || kd === 'spouse'){
+    const q = kd === 'child' ? people[k].childOf : people[k].spouseOf;
+    const w = kd === 'child' ? (male(k) ? 'syn' : 'dcera') : (male(k) ? 'manžel' : 'manželka');
+    return `${w} – ${fullName(q) || label(q)}`;
+  }
+  const p = pos(k);
   if(p.sib) return p.n === 1 ? 'sourozenec' : (male(k) ? 'bratr ' : 'sestra ') + genit(chain(String(p.n)));
   const n = p.n, g = genOf(n);
   if(g < 3) return kidsLabel(k);
@@ -374,6 +468,7 @@ function showProfiles(auto){
 }
 function renderProfiles(){
   const el = $('#profiles'); if(el.hidden) return;
+  buildIndex();
   el.innerHTML = `<div class="pwrap">
     <h1>${profiles.length ? 'Kdo vyplňuje?' : 'Vítejte v rodokmenu'}</h1>
     <div class="hint">${profiles.length ? 'Vyberte svůj profil. Ostatní tak uvidí, kdo co doplnil a kdo je právě online.'
@@ -404,10 +499,11 @@ function updateMe(){
 function linkCandidates(){
   const ks = ['S', 'D', '2', '3', '4', '5', '6', '7'];
   for(let n = 8; n < 64; n++) if(filled(people[n])) ks.push(String(n));
-  for(const k in people) if(isSib(k) && exists(k)) ks.push(k);
+  for(const k in people) if(isX(k) && exists(k)) ks.push(k);
   return ks;
 }
 function editProfile(p){
+  buildIndex();
   const d = $('#pdlg');
   const st = { name: p?.name || '', color: safeColor(p?.color || COLORS[profiles.length % COLORS.length]), emoji: p?.emoji || '', link: p ? (p.link || '') : null };
   const draw = () => {
@@ -644,14 +740,14 @@ const SECTIONS = [
     ['birthDate','Datum narození','např. 12. 3. 1931 nebo jen 1931'], ['birthPlace','Místo narození','obec, okres'] ]],
   ['Sňatek', [
     ['marriageDate','Datum sňatku'], ['marriagePlace','Místo sňatku (obec, kostel)'],
-    ['spouse','Manžel / manželka','jméno, rok narození…','full', k => isSib(k) || isKid(k)] ]],
+    ['spouse','Manžel / manželka','jméno, rok narození…','full', k => isX(k) || isKid(k)] ]],
   ['Úmrtí', [
     ['deathDate','Datum úmrtí'], ['deathPlace','Místo úmrtí'], ['burial','Kde je pohřben/a','','full'] ], k => !isKid(k)],
   ['Život', [
     ['residence','Kde žil/a (bydliště)'], ['job','Povolání'],
     ['education','Vzdělání / škola'], ['religion','Náboženství'] ]],
   ['Děti', [
-    ['kids','Jeho/její děti','jména, roky narození…','area'] ], k => isSib(k) || isKid(k)],
+    ['kids','Jeho/její děti','jména, roky narození…','area'] ], k => isX(k) || isKid(k)],
   ['Poznámky', [
     ['notes','Příběhy, zajímavosti, co si pamatujete','','area'],
     ['sources','Odkud informace (kdo vyprávěl, matrika, doklady)','','area'],
@@ -670,11 +766,6 @@ function fieldHTML(k, [f, lab, ph = '', type = '', cond]){
   return `<div class="fld ${type === 'area' || type === 'full' ? 'full' : ''}" data-f="${f}"><label for="f_${f}">${lab}</label>${input}<span class="lockb"></span></div>`;
 }
 const fieldEl = f => document.querySelector(`#dlg [data-k="${f}"]`);
-function sibKeys(n){
-  const s = String(n);
-  return Object.keys(people).filter(k => isSib(k) && !gone.has(k) && people[k] && people[k].sibOf === s)
-    .sort((a, b) => ((+year(people[a].birthDate) || 99999) - (+year(people[b].birthDate) || 99999)) || ((+people[a].order || 0) - (+people[b].order || 0)));
-}
 function openPerson(k){
   const dlg = $('#dlg'), first = !dlg.open;
   if(current && current !== k) leaveField();
@@ -694,11 +785,11 @@ function buildDialog(){
         const h = fields.map(f => fieldHTML(k, f)).join('');
         return h ? `<fieldset><legend>${name}</legend><div class="grid">${h}</div></fieldset>` : '';
       }).join('')}
-      <fieldset><legend>Sourozenci</legend><div id="dSibs"></div></fieldset>
+      <fieldset><legend>Rodina</legend><div id="dFam"></div></fieldset>
       <div class="saved" id="dSaved"></div>
       <div class="row" style="justify-content:center;margin-top:14px">
         <button class="btn sec" id="histBtn">🕓 Historie změn</button>
-        ${isSib(k) ? '<button class="btn danger" id="delP">Odebrat ze stromu</button>' : '<button class="btn danger" id="clearP">Vymazat údaje této osoby</button>'}
+        ${isX(k) ? '<button class="btn danger" id="delP">Odebrat ze stromu</button>' : '<button class="btn danger" id="clearP">Vymazat údaje této osoby</button>'}
       </div>
     </div>`;
   dlg.querySelectorAll('[data-k]').forEach(el => {
@@ -709,7 +800,7 @@ function buildDialog(){
   dlg.querySelector('#histBtn').onclick = () => openHistory(k);
   const del = dlg.querySelector('#delP');
   if(del) del.onclick = () => {
-    if(!confirm(`Opravdu odebrat „${fullName(k) || label(k)}“ ze stromu? Jde to vrátit v historii změn.`)) return;
+    if(!confirm(`Opravdu odebrat „${fullName(k) || label(k)}“ ze stromu? Zmizí i jeho/její manžel(ka) a děti přidané u něj. Jde to vrátit v historii změn.`)) return;
     gone.add(k); enqueue({ t: 'p', key: k, data: people[k] || {}, deleted: true });
     closePerson(); toast('Odebráno. Vrátit to jde v Menu → Historie změn.');
   };
@@ -724,6 +815,7 @@ function buildDialog(){
 }
 function refreshDialog(){       // obnoví vše kromě rozepsaného políčka
   const k = current, dlg = $('#dlg'); if(!k || !dlg.open && !dlg.innerHTML) return;
+  buildIndex();
   if(!exists(k)){ closePerson(); return; }
   const p = people[k] || {};
   const kl = chain(k), vk = viewerKey();
@@ -737,7 +829,7 @@ function refreshDialog(){       // obnoví vše kromě rozepsaného políčka
         <button class="btn sec" id="addPh">${p.photo ? 'Změnit fotku' : 'Přidat fotku'}</button>
         ${p.photo ? '<button class="btn sec" id="delPh">Odebrat</button>' : ''}
       </div></div>
-    ${isSib(k) ? `<div class="seg"><button data-sex="m" class="${male(k) ? 'sel' : ''}">Bratr / muž</button><button data-sex="f" class="${male(k) ? '' : 'sel'}">Sestra / žena</button></div>` : ''}`;
+    ${isX(k) ? `<div class="seg"><button data-sex="m" class="${male(k) ? 'sel' : ''}">Bratr / muž</button><button data-sex="f" class="${male(k) ? '' : 'sel'}">Sestra / žena</button></div>` : ''}`;
   $('#addPh').onclick = () => $('#photoIn').click();
   const dp = $('#delPh'); if(dp) dp.onclick = () => { setField(k, 'photo', null); refreshDialog(); render(false); };
   const pb = $('#phBig'); if(pb) pb.onclick = () => { const b = $('#bigph'); b.innerHTML = `<img src="${esc(p.photo)}" alt="">`; b.onclick = () => b.close(); b.showModal(); };
@@ -747,15 +839,15 @@ function refreshDialog(){       // obnoví vše kromě rozepsaného políčka
     const f = el.dataset.k; if(k + '|' + f === myField) return;
     const v = p[f] || ''; if(el.value !== v) el.value = v;
   });
-  // sourozenci
-  const n = pos(k).n;
-  const grp = (n === 1 ? ['S', 'D'] : [String(n)]).concat(sibKeys(n));
-  $('#dSibs').innerHTML = `<div class="hint" style="margin-bottom:10px">${n === 1 ? `Další děti – sourozenci ${esc(kidNames())}.` : 'Bratři a sestry – ve stromu se ukážou vedle.'}</div>
-    <div class="chips">${grp.map(s => `<button class="chip ${male(s) ? 'm' : 'f'} ${s === k ? 'cur' : ''}" data-open="${s}">
-      ${esc(fullName(s) || 'bez jména')}<small>${esc(s === k ? 'tato osoba' : label(s))}${year(people[s]?.birthDate) ? ' · * ' + year(people[s].birthDate) : ''}</small></button>`).join('')}</div>
-    <div class="row" style="margin-top:10px"><button class="btn sec small" data-add="m">+ Přidat bratra</button><button class="btn sec small" data-add="f">+ Přidat sestru</button></div>`;
-  $('#dSibs').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { if(b.dataset.open !== k) openPerson(b.dataset.open); });
-  $('#dSibs').querySelectorAll('[data-add]').forEach(b => b.onclick = () => addSibling(n, b.dataset.add));
+  // rodina
+  const fam = familyOf(k);
+  const chip = c => `<button class="chip ${male(c) ? 'm' : 'f'}" data-open="${c}">${esc(fullName(c) || 'nevyplněno')}
+    <small>${esc(label(c))}${year(people[c]?.birthDate) ? ' · * ' + year(people[c].birthDate) : ''}</small></button>`;
+  $('#dFam').innerHTML = [['Rodiče', fam.par], ['Manžel / manželka', fam.sp], ['Sourozenci', fam.sib], ['Děti', fam.kids]]
+    .filter(r => r[1].length).map(([t, ks]) => `<div class="famrow"><div class="famt">${t}</div><div class="chips">${ks.map(chip).join('')}</div></div>`).join('')
+    + '<div class="row" style="margin-top:12px"><button class="btn sec" id="famAdd">+ Přidat příbuzného</button></div>';
+  $('#dFam').querySelectorAll('[data-open]').forEach(b => b.onclick = () => openPerson(b.dataset.open));
+  $('#famAdd').onclick = () => openAddMenu(k);
   const mt = meta[k];
   const when = mt && mt.at ? new Date(mt.at).toLocaleString('cs-CZ', { day:'numeric', month:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
   $('#dSaved').innerHTML = 'Vše se ukládá automaticky. Prázdná pole nevadí – doplníte později.<br>Když píšete do políčka, ostatní ho zatím nemůžou měnit.'
@@ -807,15 +899,22 @@ function setField(k, f, v){
   if(v) p[f] = v; else delete p[f];
   enqueue({ t: 'f', key: k, field: f, value: v || null });
 }
-function addSibling(n, sex){
-  const key = 'x' + rid(10);
-  const data = { sibOf: String(n), sex, order: String(Date.now()) };
-  people[key] = data;
-  enqueue({ t: 'p', key, data, deleted: false });
-  if(!ui.showSibs){ ui.showSibs = true; saveUI(); }
-  render(false);
-  openPerson(key);
-  setTimeout(() => { const el = fieldEl('first'); if(el) el.focus(); }, 50);
+function familyOf(k){
+  const kd = kindOf(k), f = { par: [], sp: [], sib: [], kids: [] };
+  const lineKids = c => c === 1 ? ['S', 'D', ...sibsOf(1)] : c < 64 ? [String(c), ...sibsOf(c)] : [];
+  if(kd === 'kid' || kd === 'node' || kd === 'sib'){
+    const n = kd === 'node' ? +k : kd === 'kid' ? 1 : +people[k].sibOf;
+    if(2 * n < 64) f.par = [String(2 * n), String(2 * n + 1)];
+    f.sib = lineKids(n).filter(x => x !== k);
+    if(kd === 'node'){ f.sp = [String(n ^ 1)]; f.kids = lineKids(n >> 1); }
+    else { f.sp = spousesOf(k); f.kids = kidsOf(k); }
+  } else if(kd === 'child'){
+    const q = people[k].childOf;
+    f.par = [q, ...spousesOf(q)]; f.sib = kidsOf(q).filter(x => x !== k); f.sp = spousesOf(k); f.kids = kidsOf(k);
+  } else if(kd === 'spouse'){
+    const q = people[k].spouseOf; f.sp = [q]; f.kids = kidsOf(q);
+  }
+  return f;
 }
 function closePerson(fromHistory){
   const dlg = $('#dlg');
@@ -871,10 +970,13 @@ async function mergeIn(src){        // doplní jen prázdná políčka, nic nep�
   let n = 0;
   for(const k in src){
     const d = src[k]; if(!KEY_RE.test(k) || !d || typeof d !== 'object') continue;
-    if(isSib(k)){
-      if(!d.sibOf || !/^\d+$/.test(d.sibOf)) continue;
+    if(isX(k)){
+      const link = d.sibOf && isNode(String(d.sibOf)) ? { sibOf: String(d.sibOf) }
+        : d.childOf && KEY_RE.test(d.childOf) ? { childOf: d.childOf }
+        : d.spouseOf && KEY_RE.test(d.spouseOf) ? { spouseOf: d.spouseOf } : null;
+      if(!link) continue;
       if(!people[k]){
-        const base = { sibOf: d.sibOf, sex: d.sex === 'f' ? 'f' : 'm', order: String(d.order || Date.now()) };
+        const base = { ...link, sex: d.sex === 'f' ? 'f' : 'm', order: String(d.order || Date.now()) };
         people[k] = base; enqueue({ t: 'p', key: k, data: base, deleted: false });
       }
     }
@@ -927,6 +1029,7 @@ function histWhat(r){
   return `<b>${esc(FIELD_LABEL[r.field] || r.field)}:</b> ${r.old ? `<s>${esc(short(r.old))}</s> → ` : ''}${r.new ? esc(short(r.new)) : '<i>smazáno</i>'}`;
 }
 async function openHistory(key){
+  buildIndex();
   const d = $('#hist');
   d.innerHTML = `<div class="pad"><h2>Historie změn</h2>
     <div class="hint">${key ? esc(label(key) + (fullName(key) ? ' · ' + fullName(key) : '')) : 'Celý rodokmen – posledních 200 změn'}.
@@ -938,7 +1041,7 @@ async function openHistory(key){
   let rows;
   try{ rows = await rpc('rodokmen_history', { p_code: FAMILY, p_key: key || null, p_limit: 200 }); }
   catch(e){ $('#hlist').innerHTML = '<div class="hint">Historii jde zobrazit jen s internetem.</div>'; return; }
-  rows = rows.filter(r => !isSib(r.key) || pos(r.key));
+  rows = rows.filter(r => !isX(r.key) || kindOf(r.key));
   $('#hlist').innerHTML = rows.length ? rows.map((r, i) => `<div class="hrow"><div class="hx">
       <div class="hmeta">${fmtWhen(r.at)} · <b>${esc(r.by || '?')}</b>${key ? '' : ' · ' + esc((fullName(r.key) || descr(r.key)))}</div>
       <div class="hwhat">${histWhat(r)}</div></div>
@@ -968,10 +1071,11 @@ function revert(r, key){
 function allKeys(){
   const ks = ['S', 'D'];
   for(let n = 2; n < 64; n++) if(people[n]) ks.push(String(n));
-  for(const k in people) if(isSib(k) && exists(k)) ks.push(k);
+  for(const k in people) if(isX(k) && exists(k)) ks.push(k);
   return ks;
 }
 function openSearch(){
+  buildIndex();
   const d = $('#search');
   d.innerHTML = `<div class="pad"><h2>Hledat v rodokmenu</h2>
     <input type="search" id="q" placeholder="Jméno, příjmení, místo, „babička“…" autocomplete="off">
@@ -998,9 +1102,12 @@ function openSearch(){
   d.showModal(); q.focus();
 }
 function goTo(k){
-  const p = pos(k); if(!p) return;
+  buildIndex();
+  let a = k;
+  for(let d = 0; d < 30 && (kindOf(a) === 'child' || kindOf(a) === 'spouse'); d++) a = kindOf(a) === 'child' ? people[a].childOf : people[a].spouseOf;
+  const p = pos(a); if(!p) return;
   for(let m = p.n; m > 1; m >>= 1){ const c = m >> 1; if(genOf(c) >= BASE_G) ui.open[c] = true; }
-  if(isSib(k)) ui.showSibs = true;
+  if(isX(k)) ui.showSibs = true;
   saveUI(); render(false);
   const card = document.querySelector(`#tree .card[data-n="${k}"]`); if(!card) return;
   if(zoom < 0.8) setZoom(0.9);
@@ -1012,8 +1119,7 @@ function goTo(k){
 $('#searchBtn').onclick = openSearch;
 
 /* ===== strom ===== */
-let SIB = {};
-const hasData = n => filled(people[String(n)]) || (SIB[n] || []).length > 0;
+const hasData = n => filled(people[String(n)]) || sibsOf(n).length > 0;
 function anyAbove(n){ if(genOf(n) > MAX_G) return false; return hasData(n) || anyAbove(2 * n) || anyAbove(2 * n + 1); }
 function showParents(n){
   const g = genOf(n);
@@ -1021,32 +1127,74 @@ function showParents(n){
   if(g + 1 <= BASE_G) return true;
   return !!ui.open[n] || anyAbove(2 * n) || anyAbove(2 * n + 1);
 }
-function groupOf(n){            // karty v jedné řadě: osoba + sourozenci (otcova strana vlevo, matčina vpravo)
-  const s = ui.showSibs ? (SIB[n] || []) : [];
-  if(n === 1) return ['S', 'D', ...s];
-  return n % 2 === 0 ? [...s, String(n)] : [String(n), ...s];
-}
 const gapOf = n => GAPX * (genOf(n) < 2 ? 3 : 1);
-const groupW = len => len * W + (len - 1) * GAPX;
-const wCache = {};
-function width(n){
-  if(wCache[n]) return wCache[n];
-  const own = groupW(groupOf(n).length);
-  return wCache[n] = showParents(n) ? Math.max(own, width(2 * n) + gapOf(n) + width(2 * n + 1)) : own;
+// Rozvržení: každá část stromu je „tvar“ = karty + obrys (pro každou řadu nejlevější a nejpravější okraj).
+// Tvary se skládají vedle sebe tak, aby se v žádné řadě nepřekrývaly.
+const shapeNew = () => ({ items: [], C: {} });
+function ext(sh, r, l, rr){ const c = sh.C[r]; if(!c) sh.C[r] = [l, rr]; else { if(l < c[0]) c[0] = l; if(rr > c[1]) c[1] = rr; } }
+function addCard(sh, key, x, row, par, extra){ sh.items.push({ key, x, row, par, ...extra }); ext(sh, row, x - W / 2, x + W / 2); }
+function shiftSh(sh, dx){ for(const it of sh.items) it.x += dx; for(const r in sh.C){ sh.C[r][0] += dx; sh.C[r][1] += dx; } return sh; }
+function mergeSh(a, b){ for(const it of b.items) a.items.push(it); for(const r in b.C) ext(a, r, b.C[r][0], b.C[r][1]); return a; }
+function needRight(a, b, gap){        // o kolik posunout b doprava, aby leželo vpravo od a
+  let need = -Infinity;
+  for(const r in b.C){ const ca = a.C[r]; if(ca) need = Math.max(need, ca[1] + gap - b.C[r][0]); }
+  return need === -Infinity ? 0 : need;
 }
-function place(n, left, out){
-  const w = width(n); let mid, par = null;
-  if(showParents(n)){
-    const gp = gapOf(n), wf = width(2 * n), wm = width(2 * n + 1), off = left + (w - (wf + gp + wm)) / 2;
-    const fx = place(2 * n, off, out), mx = place(2 * n + 1, off + wf + gp, out);
-    mid = (fx + mx) / 2; par = [fx, mx];
-  } else mid = left + w / 2;
-  const keys = groupOf(n), gw = groupW(keys.length);
-  const gl = Math.min(Math.max(mid - gw / 2, left), left + w - gw);
-  const xs = keys.map((k, i) => gl + i * (W + GAPX) + W / 2);
-  out.push({ n, keys, xs, par });
-  const i = keys.indexOf(String(n));
-  return i >= 0 ? xs[i] : mid;
+function blockShape(k, row, par, depth = 0){   // osoba + manžel(ka) vedle + jejich děti pod nimi
+  const sh = shapeNew(); addCard(sh, k, 0, row, par);
+  const sps = spousesOf(k);
+  sps.forEach((s, i) => addCard(sh, s, (i + 1) * (W + GAPX), row, null, { spouse: k }));
+  const ks = depth < 12 ? kidsOf(k) : [];
+  if(ks.length){
+    let cs = null;
+    for(const c of ks){
+      const b = blockShape(c, row - 1, 'C' + k, depth + 1);
+      if(!cs) cs = b; else { shiftSh(b, needRight(cs, b, GAPX)); mergeSh(cs, b); }
+    }
+    const cr = cs.C[row - 1], pm = sps.length ? (W + GAPX) / 2 : 0;
+    shiftSh(cs, pm - (cr[0] + cr[1]) / 2);
+    mergeSh(sh, cs);
+  }
+  return sh;
+}
+function groupShape(n){               // předek + jeho sourozenci (otcova strana vlevo, matčina vpravo)
+  const row = genOf(n), par = showParents(n) ? 'P' + n : 'G' + n;
+  const sibs = ui.showSibs ? sibsOf(n) : [];
+  let sh = null;
+  if(n === 1){
+    for(const k of ['S', 'D', ...sibs]){
+      const b = blockShape(k, row, par);
+      if(!sh) sh = b; else { shiftSh(b, needRight(sh, b, GAPX)); mergeSh(sh, b); }
+    }
+    return sh;
+  }
+  sh = shapeNew(); addCard(sh, String(n), 0, row, par, { line: true });
+  const left = n % 2 === 0;
+  for(const k of left ? [...sibs].reverse() : sibs){
+    const b = blockShape(k, row, par);
+    if(left) shiftSh(b, -needRight(b, sh, GAPX)); else shiftSh(b, needRight(sh, b, GAPX));
+    mergeSh(sh, b);
+  }
+  return sh;
+}
+function layoutN(n){
+  const G = groupShape(n), row = genOf(n), rc = G.C[row], gMid = (rc[0] + rc[1]) / 2;
+  const lineIt = n === 1 ? null : G.items.find(i => i.key === String(n));
+  if(!showParents(n)) return { sh: G, x: lineIt ? lineIt.x : gMid };
+  const F = layoutN(2 * n), M = layoutN(2 * n + 1);
+  const s0 = needRight(F.sh, M.sh, gapOf(n));
+  const off0 = (F.x + M.x + s0) / 2 - gMid;
+  let v = 0;      // děti rodičů se nesmí srazit s rodinami sourozenců rodičů → případně rodiče oddálit
+  for(const r in G.C){
+    const cg = G.C[r], cf = F.sh.C[r], cm = M.sh.C[r];
+    if(cf) v = Math.max(v, cf[1] + GAPX - (cg[0] + off0));
+    if(cm) v = Math.max(v, cg[1] + off0 + GAPX - (cm[0] + s0));
+  }
+  const s = s0 + 2 * v;
+  shiftSh(M.sh, s);
+  const off = (F.x + M.x + s) / 2 - gMid;
+  shiftSh(G, off);
+  return { sh: mergeSh(mergeSh(F.sh, M.sh), G), x: lineIt ? lineIt.x : gMid + off };
 }
 function cardHTML(key, x, y){
   const p = people[key], empty = !filled(p);
@@ -1059,43 +1207,59 @@ function cardHTML(key, x, y){
     ${p && photoOK(p.photo) ? `<img class="ph" src="${esc(p.photo)}" alt="" loading="lazy">` : ''}
     <div class="rel">${esc(label(key))}</div>
     ${name.trim() ? `<div class="nm">${esc(name)}</div>` : ''}
-    ${yrs ? `<div class="yr">${yrs}</div>` : (empty ? '<div class="add">+ doplnit</div>' : '')}
+    ${yrs ? `<div class="yr">${yrs}</div>` : (empty ? '<div class="add">doplnit údaje</div>' : '')}
     ${vw.length && !ed ? `<div class="dots">${vw.slice(0, 3).map(o => avatar(o, 'sm')).join('')}</div>` : ''}
-    ${ed ? `<div class="lock" style="background:${safeColor(ed.color)}">✎ ${esc(ed.name)} píše</div>` : ''}</div>`;
+    ${ed ? `<div class="lock" style="background:${safeColor(ed.color)}">✎ ${esc(ed.name)} píše</div>` : ''}
+    <button class="plus" data-p="${key}" title="Přidat příbuzného" aria-label="Přidat příbuzného">+</button></div>`;
 }
 let renderT = null;
 function scheduleRender(){ if(!renderT) renderT = setTimeout(() => { renderT = null; render(false); }, 300); }
 function render(refit){
-  for(const k in wCache) delete wCache[k];
-  SIB = {};
-  for(const k in people){ if(!isSib(k) || gone.has(k)) continue; const s = people[k] && people[k].sibOf; if(s && /^\d+$/.test(s)) (SIB[s] = SIB[s] || []); }
-  for(const s in SIB) SIB[s] = sibKeys(s);
-  const groups = []; place(1, 0, groups);
-  const totalW = width(1);
-  let G = 0; for(const g of groups) G = Math.max(G, genOf(g.n));
-  const yOf = g => (G - g) * ROWH;
+  buildIndex();
+  const { sh } = layoutN(1);
+  let minL = Infinity, maxR = -Infinity, maxRow = -Infinity, minRow = Infinity;
+  for(const r in sh.C){ minL = Math.min(minL, sh.C[r][0]); maxR = Math.max(maxR, sh.C[r][1]); maxRow = Math.max(maxRow, +r); minRow = Math.min(minRow, +r); }
+  shiftSh(sh, -minL);
+  const totalW = maxR - minL, yOf = r => (maxRow - r) * ROWH;
+  const at = {}; for(const it of sh.items) at[it.key] = it;
   let cards = '', paths = '', toggles = '', count = 0, done = 0;
-  for(const g of groups){
-    const n = g.n, y = yOf(genOf(n));
-    g.keys.forEach((k, i) => { cards += cardHTML(k, g.xs[i], y); count++; if(filled(people[k])) done++; });
-    const lo = Math.min(...g.xs), hi = Math.max(...g.xs);
-    if(g.par){
-      const [fx, mx] = g.par, py = yOf(genOf(n) + 1) + H, my = (y + py) / 2;
-      paths += `M${Math.min(fx, lo)} ${my}H${Math.max(mx, hi)}M${fx} ${py}V${my}M${mx} ${py}V${my}`;
-      for(const x of g.xs) paths += `M${x} ${my}V${y}`;
-    } else if(g.xs.length > 1){
-      paths += `M${lo} ${y - 12}H${hi}`;
-      for(const x of g.xs) paths += `M${x} ${y - 12}V${y}`;
-    }
-    const gg = genOf(n);
-    if(gg >= BASE_G && gg < MAX_G){
-      const x = g.xs[g.keys.indexOf(String(n))];
-      const canHide = ui.open[n] && !anyAbove(2 * n) && !anyAbove(2 * n + 1);
-      if(!showParents(n)) toggles += `<button class="tog" data-t="${n}" title="Ukázat rodiče" style="left:${x}px;top:${y - 34}px">▲</button>`;
-      else if(canHide) toggles += `<button class="tog" data-t="${n}" title="Skrýt rodiče" style="left:${x}px;top:${y - 34}px">▼</button>`;
+  const byPar = {};
+  for(const it of sh.items){
+    const y = yOf(it.row);
+    cards += cardHTML(it.key, it.x, y); count++; if(filled(people[it.key])) done++;
+    if(it.par) (byPar[it.par] = byPar[it.par] || []).push(it);
+    if(it.spouse && at[it.spouse]) paths += `M${at[it.spouse].x + W / 2} ${y + H / 2}H${it.x - W / 2}`;
+    if(it.line){
+      const n = +it.key, gg = genOf(n);
+      if(gg >= BASE_G && gg < MAX_G){
+        const canHide = ui.open[n] && !anyAbove(2 * n) && !anyAbove(2 * n + 1);
+        if(!showParents(n)) toggles += `<button class="tog" data-t="${n}" title="Ukázat rodiče" style="left:${it.x}px;top:${y - 34}px">▲</button>`;
+        else if(canHide) toggles += `<button class="tog" data-t="${n}" title="Skrýt rodiče" style="left:${it.x}px;top:${y - 34}px">▼</button>`;
+      }
     }
   }
-  const totalH = G * ROWH + H;
+  for(const p in byPar){
+    const ch = byPar[p], y = yOf(ch[0].row), xs = ch.map(c => c.x), lo = Math.min(...xs), hi = Math.max(...xs);
+    if(p[0] === 'G'){
+      if(xs.length > 1){ paths += `M${lo} ${y - 12}H${hi}`; for(const x of xs) paths += `M${x} ${y - 12}V${y}`; }
+      continue;
+    }
+    const py = y - ROWH + H, my = (y + py) / 2;
+    let tops = [];
+    if(p[0] === 'P'){
+      const n = +p.slice(1);
+      tops = [at[String(2 * n)], at[String(2 * n + 1)]].filter(Boolean).map(a => ({ x: a.x, y: py }));
+    } else {
+      const k = p.slice(1), a = at[k], sp = spousesOf(k).map(s => at[s]).find(Boolean);
+      if(a) tops = [sp ? { x: (a.x + sp.x) / 2, y: py - H / 2 } : { x: a.x, y: py }];
+    }
+    if(!tops.length) continue;
+    const tx = tops.map(t => t.x);
+    paths += `M${Math.min(lo, ...tx)} ${my}H${Math.max(hi, ...tx)}`;
+    for(const t of tops) paths += `M${t.x} ${t.y}V${my}`;
+    for(const x of xs) paths += `M${x} ${my}V${y}`;
+  }
+  const totalH = (maxRow - minRow) * ROWH + H;
   const tree = $('#tree');
   tree.style.width = totalW + 'px'; tree.style.height = totalH + 'px';
   tree.innerHTML = `<svg width="${totalW}" height="${totalH}"><path d="${paths}"/></svg>` + cards + toggles;
@@ -1106,10 +1270,80 @@ function render(refit){
 }
 $('#tree').addEventListener('click', e => {
   if(dragMoved) return;
+  const pl = e.target.closest('.plus');
+  if(pl){ openAddMenu(pl.dataset.p); return; }
   const t = e.target.closest('.tog');
   if(t){ const n = t.dataset.t; if(ui.open[n]) delete ui.open[n]; else ui.open[n] = true; saveUI(); render(false); return; }
   const c = e.target.closest('.card'); if(c) openPerson(c.dataset.n);
 });
+
+/* ===== „+“: přidání příbuzného k osobě ===== */
+function addOptions(k){
+  const kd = kindOf(k), m = male(k), o = [];
+  const mk = (t, data) => o.push({ t, data });
+  const op = (t, key, reveal) => o.push({ t, key, reveal });
+  const line = kd === 'node' ? +k : kd === 'kid' ? 1 : kd === 'sib' ? +people[k].sibOf : null;
+  // rodiče
+  if(line !== null){ if(2 * line < 64){ op('Otec', String(2 * line), line); op('Matka', String(2 * line + 1), line); } }
+  else if(kd === 'child'){
+    const q = people[k].childOf, sp = spousesOf(q)[0];
+    op(male(q) ? 'Otec' : 'Matka', q);
+    if(sp) op(male(sp) ? 'Otec' : 'Matka', sp); else mk(male(q) ? 'Matka' : 'Otec', { spouseOf: q, sex: male(q) ? 'f' : 'm' });
+  }
+  // manžel / manželka
+  if(kd === 'node') op(m ? 'Manželka' : 'Manžel', String(+k ^ 1));
+  else if(kd === 'spouse'){ const q = people[k].spouseOf; op(male(q) ? 'Manžel' : 'Manželka', q); }
+  else { const sp = spousesOf(k)[0]; if(sp) op(male(sp) ? 'Manžel' : 'Manželka', sp); else mk(m ? 'Manželka' : 'Manžel', { spouseOf: k, sex: m ? 'f' : 'm' }); }
+  // sourozenci
+  if(line !== null){ mk('Bratr', { sibOf: String(line), sex: 'm' }); mk('Sestra', { sibOf: String(line), sex: 'f' }); }
+  else if(kd === 'child'){ const q = people[k].childOf; mk('Bratr', { childOf: q, sex: 'm' }); mk('Sestra', { childOf: q, sex: 'f' }); }
+  // děti (děti předka jsou sourozenci jeho dítěte ve stromu)
+  const kl = kd === 'node' ? { sibOf: String(+k >> 1) } : kd === 'spouse' ? { childOf: people[k].spouseOf } : { childOf: k };
+  mk('Syn', { ...kl, sex: 'm' }); mk('Dcera', { ...kl, sex: 'f' });
+  return o;
+}
+const HYPO = 'xzzzzzhypo';
+function hypoLabel(data){             // jak by se nová osoba jmenovala z pohledu vyplňujícího
+  people[HYPO] = { ...data }; buildIndex();
+  let l = label(HYPO);
+  const s = sideKey(HYPO);
+  if(s && !l.includes('strany') && !/^(Bratr|Sestra|Syn|Dcera|Manžel|Manželka)$/.test(l)) l += ' ' + s;
+  delete people[HYPO]; buildIndex();
+  return l;
+}
+function openAddMenu(k){
+  if(!exists(k)) return;
+  buildIndex();
+  const d = $('#addm'), vk = viewerKey(), opts = addOptions(k);
+  d.innerHTML = `<div class="pad"><h2>Přidat příbuzného</h2>
+    <div class="hint">k osobě <b>${esc(label(k))}</b>${fullName(k) ? ' – ' + esc(fullName(k)) : ''}</div>
+    <div class="roles">${opts.map((o, i) => {
+      const mm = o.key ? male(o.key) : o.data.sex !== 'f';
+      const sub = o.key ? `${label(o.key)}${fullName(o.key) ? ' · ' + fullName(o.key) : ''} – už ve stromu`
+        : (vk ? 'pro vás: ' : '') + hypoLabel(o.data);
+      return `<button class="role ${mm ? 'm' : 'f'}" data-i="${i}"><b>${o.key ? '' : '+ '}${o.t}</b><span>${esc(sub)}</span></button>`;
+    }).join('')}</div>
+    <div class="row end"><button class="btn sec" id="aClose">Zavřít</button></div></div>`;
+  d.querySelector('#aClose').onclick = () => d.close();
+  d.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    const o = opts[+b.dataset.i]; d.close();
+    if(o.key){
+      if(o.reveal != null && genOf(o.reveal) >= BASE_G){ ui.open[o.reveal] = true; saveUI(); }
+      render(false); openPerson(o.key);
+    } else addPerson(o.data);
+  });
+  d.showModal();
+}
+function addPerson(data){
+  const key = 'x' + rid(10);
+  const full = { ...data, order: String(Date.now()) };
+  people[key] = full;
+  enqueue({ t: 'p', key, data: full, deleted: false });
+  if(!ui.showSibs){ ui.showSibs = true; saveUI(); }
+  render(false);
+  openPerson(key);
+  setTimeout(() => { const el = fieldEl('first'); if(el) el.focus(); }, 50);
+}
 
 /* ===== zoom: tlačítka, kolečko myši, prsty; posun tažením myší ===== */
 const vp = $('#viewport');
