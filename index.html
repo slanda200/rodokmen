@@ -118,6 +118,7 @@
   .famt{font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px}
   .tog{position:absolute;width:44px;height:26px;margin-left:-22px;border-radius:999px;border:1px solid var(--line);
     background:var(--paper);color:var(--muted);font-size:13px;cursor:pointer;padding:0;z-index:1}
+  .tog.wide{width:auto;margin-left:0;transform:translateX(-50%);padding:0 12px;white-space:nowrap;color:var(--accent);font-weight:600;border-color:var(--accent)}
 
   dialog{border:0;padding:0;border-radius:14px;width:min(720px,calc(100vw - 24px));max-height:calc(100dvh - 24px);
     background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(60,40,20,.3)}
@@ -214,6 +215,23 @@
   .hwhat img{width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle}
 
   #panel.wide{width:min(900px,calc(100vw - 24px))}
+  /* sešit */
+  .btabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;border-bottom:1px solid var(--rule);padding-bottom:10px}
+  .btabs button{border:1px solid var(--line);border-left-width:4px;border-radius:8px;background:var(--paper);padding:7px 12px;
+    font-size:15px;cursor:pointer;text-align:left;line-height:1.2}
+  .btabs button.m{border-left-color:var(--male-b)} .btabs button.f{border-left-color:var(--female-b)}
+  .btabs button small{display:block;color:var(--muted);font-size:12.5px}
+  .btabs button.sel{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+  .bhead{display:flex;gap:14px;align-items:center;margin-top:16px}
+  .bhead img,.bhead .noph{width:64px;height:64px;border-radius:50%;object-fit:cover;flex:none;background:var(--accent-soft);
+    display:flex;align-items:center;justify-content:center;font-size:30px}
+  .bhead h3{font-family:var(--serif);font-size:22px;margin:0;color:var(--accent)}
+  .bhead .sub{color:var(--muted);font-size:14.5px}
+  .bsec{font-family:var(--serif);font-weight:600;font-size:16px;color:var(--accent);margin:18px 0 8px}
+  .bpage{margin-top:12px}
+  .bpage textarea{min-height:160px;font-family:var(--serif);font-size:17px;line-height:1.6;
+    background:repeating-linear-gradient(#fff 0 calc(1.6em - 1px),#efe6d6 calc(1.6em - 1px) 1.6em);background-attachment:local;background-position:0 11px;resize:none;overflow:hidden}
+  .bpage label{display:flex;justify-content:space-between}
   .tlist{margin-top:12px;max-height:62vh;overflow:auto;border-top:1px solid var(--rule)}
   .tlh{font-family:var(--serif);font-weight:600;font-size:18px;color:var(--accent);margin:16px 0 4px}
   .tl{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid var(--rule);
@@ -249,6 +267,7 @@
   <h1>Rodokmen <small id="prog"></small></h1>
   <div class="others" id="others"></div>
   <span id="sync"></span>
+  <button class="hbtn" id="bookBtn" aria-label="Sešit" title="Rodinný sešit">📖</button>
   <button class="hbtn" id="searchBtn" aria-label="Hledat" title="Hledat">🔍</button>
   <button class="me" id="meBtn" title="Změnit profil"></button>
   <button class="hbtn" id="zout" aria-label="Oddálit">−</button>
@@ -302,6 +321,7 @@ let queue = store.queue || [];              // změny čekající na odeslání 
 let profiles = store.profiles || [];
 let ui = load(LS_UI) || {};
 ui.open = ui.open || {};
+ui.closed = ui.closed || {};   // větve skryté ručně (i když jsou vyplněné), např. celá tátova strana
 if(ui.showSibs === undefined) ui.showSibs = true;
 const session = ui.session || (ui.session = rid(12));
 let current = null;         // otevřená osoba
@@ -323,7 +343,7 @@ function toast(msg, ms = 3500){
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const year = s => { const m = (s || '').match(/\d{4}/); return m ? m[0] : ''; };
-const NOFILL = f => META_KEYS.has(f) || f === 'photo' || f === 'dead' || f === 'married' || f === 'marriages' || f.endsWith('Approx');
+const NOFILL = f => META_KEYS.has(f) || /^book[A-Z]$/.test(f) || f === 'photo' || f === 'dead' || f === 'married' || f === 'marriages' || f.endsWith('Approx');
 const filled = p => !!p && Object.keys(p).some(k => !NOFILL(k) && p[k]);
 const APPROX_RE = /\b(asi|kolem|okolo|cca|přibl|zhruba)|~/i;
 function yearTxt(p, f){            // „1931“, nebo „~1930“ u přibližného data
@@ -867,6 +887,7 @@ const FIELD_LABEL = { photo: 'Fotka', sex: 'Bratr / sestra', dead: 'Zemřel/a', 
 for(const [, fs] of SECTIONS) if(Array.isArray(fs)) for(const [k, l] of fs) FIELD_LABEL[k] = l;
 for(const [k, l] of marFields('x', '')) FIELD_LABEL[k] = l;
 function fieldLabel(f){
+  if(/^book[A-Z]$/.test(f)) return `Sešit – ${f.charCodeAt(4) - 64}. stránka`;
   if(f.endsWith('Approx')) return fieldLabel(f.slice(0, -6)) + ' – přibližně';
   const m = f.match(/^(marriageDate|marriagePlace|spouse|marriageEnd)([B-E])$/);
   if(m) return `${MAR_SUF.indexOf(m[2]) + 1}. sňatek – ${m[1] === 'spouse' ? 'S kým' : FIELD_LABEL[m[1]]}`;
@@ -1270,7 +1291,7 @@ function goTo(k){
   for(let d = 0; d < 30 && (kindOf(a) === 'child' || kindOf(a) === 'spouse'); d++) a = kindOf(a) === 'child' ? people[a].childOf : people[a].spouseOf;
   const p = pos(a); if(!p) return;
   if(ui.hideFrom && genOf(p.n) >= ui.hideFrom) ui.hideFrom = null;
-  for(let m = p.n; m > 1; m >>= 1){ const c = m >> 1; if(genOf(c) >= BASE_G) ui.open[c] = true; }
+  for(let m = p.n; m > 1; m >>= 1){ const c = m >> 1; delete ui.closed[c]; if(genOf(c) >= BASE_G) ui.open[c] = true; }
   if(isX(k)) ui.showSibs = true;
   saveUI(); render(false);
   const card = document.querySelector(`#tree .card[data-n="${k}"]`); if(!card) return;
@@ -1293,6 +1314,7 @@ function showParents(n){
   if(g + 1 > MAX_GEN) return false;
   if(PRINT && PRINT.noEmpty) return anyAbove(2 * n) || anyAbove(2 * n + 1);
   if(ui.hideFrom && !PRINT && g + 1 >= ui.hideFrom) return false;
+  if(!PRINT && ui.closed[n]) return false;
   if(g + 1 <= BASE_G) return true;
   return !!ui.open[n] || anyAbove(2 * n) || anyAbove(2 * n + 1);
 }
@@ -1386,6 +1408,7 @@ let renderT = null;
 function scheduleRender(){ if(!renderT) renderT = setTimeout(() => { renderT = null; render(false); }, 300); }
 function render(refit){
   buildIndex();
+  if(bookOpen) refreshBook();
   const { sh } = layoutN(PRINT ? PRINT.root : 1);
   let minL = Infinity, maxR = -Infinity, maxRow = -Infinity, minRow = Infinity;
   for(const r in sh.C){ minL = Math.min(minL, sh.C[r][0]); maxR = Math.max(maxR, sh.C[r][1]); maxRow = Math.max(maxRow, +r); minRow = Math.min(minRow, +r); }
@@ -1401,10 +1424,11 @@ function render(refit){
     if(it.spouse && at[it.spouse]) paths += `M${at[it.spouse].x + W / 2} ${y + H / 2}H${it.x - W / 2}`;
     if(it.line){
       const n = +it.key, gg = genOf(n);
-      if(gg >= BASE_G && gg < MAX_GEN && !(ui.hideFrom && gg + 1 >= ui.hideFrom)){
-        const canHide = ui.open[n] && !anyAbove(2 * n) && !anyAbove(2 * n + 1);
-        if(!showParents(n)) toggles += `<button class="tog" data-t="${n}" title="Ukázat rodiče" style="left:${it.x}px;top:${y - 34}px">▲</button>`;
-        else if(canHide) toggles += `<button class="tog" data-t="${n}" title="Skrýt rodiče" style="left:${it.x}px;top:${y - 34}px">▼</button>`;
+      if(gg >= 1 && gg < MAX_GEN && !(ui.hideFrom && gg + 1 >= ui.hideFrom)){
+        const st = `left:${it.x}px;top:${y - 34}px`;
+        if(ui.closed[n]) toggles += `<button class="tog wide" data-t="${n}" title="Znovu ukázat předky této osoby" style="${st}">▲ ukázat předky</button>`;
+        else if(!showParents(n)) toggles += `<button class="tog" data-t="${n}" title="Ukázat rodiče" style="${st}">▲</button>`;
+        else toggles += `<button class="tog" data-t="${n}" title="Skrýt předky této osoby (údaje zůstanou uložené)" style="${st}">▼</button>`;
       }
     }
   }
@@ -1509,7 +1533,14 @@ $('#tree').addEventListener('click', e => {
   const pl = e.target.closest('.plus');
   if(pl){ openAddMenu(pl.dataset.p); return; }
   const t = e.target.closest('.tog');
-  if(t){ const n = t.dataset.t; if(ui.open[n]) delete ui.open[n]; else ui.open[n] = true; saveUI(); render(false); return; }
+  if(t){
+    const n = +t.dataset.t;
+    if(ui.closed[n]){ delete ui.closed[n]; if(genOf(n) >= BASE_G) ui.open[n] = true; }
+    else if(!showParents(n)) ui.open[n] = true;
+    else if(genOf(n) >= BASE_G && ui.open[n] && !anyAbove(2 * n) && !anyAbove(2 * n + 1)) delete ui.open[n];
+    else { ui.closed[n] = true; toast('Předci jsou skrytí jen u vás – údaje zůstávají. Vrátíte je tlačítkem „▲ ukázat předky“.'); }
+    saveUI(); render(false); return;
+  }
   const c = e.target.closest('.card'); if(c) openPerson(c.dataset.n);
 });
 
@@ -1968,6 +1999,121 @@ function doPrint(st){
 }
 window.addEventListener('afterprint', () => { if(!PRINT) return; PRINT = null; $('#pageStyle').textContent = ''; render(false); fit(); });
 
+/* ===== rodinný sešit ===== */
+// Kapitola = jeden z prarodičů (uzly 4–7). Text se ukládá k té osobě do políček bookA, bookB… (stránky po max. 20 000 znacích),
+// takže má stejné živé ukládání, zámky políček i historii jako ostatní údaje.
+const BOOK_CH = ['4', '5', '6', '7'], BOOK_MAX = 20000, BOOK_PAGES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+let bookOpen = false, bookSig = '';
+const bookCh = () => BOOK_CH.includes(ui.bookCh) ? ui.bookCh : '5';
+function bookPages(k){            // vyplněné stránky + jedna prázdná na konci
+  const p = people[k] || {}, used = [...BOOK_PAGES].filter(c => p['book' + c]);
+  const last = used.length ? BOOK_PAGES.indexOf(used[used.length - 1]) : -1;
+  const next = BOOK_PAGES[last + 1];
+  return next ? [...used, next] : used;
+}
+function branchOf(k){             // vyplnění předci v této větvi, po generacích
+  const out = []; let gen = [+k];
+  while(gen.length && genOf(gen[0]) < MAX_GEN){
+    gen = gen.flatMap(n => [2 * n, 2 * n + 1]).filter(n => filled(people[String(n)]) || filled(people[String(n ^ 1)]));
+    const row = gen.map(String).filter(c => filled(people[c]));
+    if(row.length) out.push(row);
+  }
+  return out;
+}
+function bookSignature(k){ return [k, bookPages(k).join(''), JSON.stringify(branchOf(k)), fullName(k), (people[k] || {}).photo || '', BOOK_CH.map(fullName).join('|')].join('#'); }
+function openBook(k){
+  if(k) { ui.bookCh = k; saveUI(); }
+  bookOpen = true; bookSig = '';
+  const d = openPanel('📖 Rodinný sešit', '<div id="bookBody"></div>', 'wide');
+  buildBook();
+  if(!d._bookHooked){
+    d._bookHooked = true;
+    d.addEventListener('close', () => {
+      bookOpen = false;
+      if(myField && /\|book[A-Z]$/.test(myField)){ myField = null; track(); scheduleFlush(50); }
+    });
+  }
+}
+function buildBook(){
+  const box = $('#bookBody'); if(!box) return;
+  buildIndex();
+  const k = bookCh(), p = people[k] || {};
+  bookSig = bookSignature(k);
+  const tab = c => `<button data-ch="${c}" class="${male(c) ? 'm' : 'f'} ${c === k ? 'sel' : ''}">${esc(fullName(c) || label(c))}<small>${esc(label(c))}</small></button>`;
+  const chip = c => `<button class="chip ${male(c) ? 'm' : 'f'}" data-goto="${c}">${esc(fullName(c) || 'nevyplněno')}${people[c].maiden ? ' (roz. ' + esc(people[c].maiden) + ')' : ''}
+    <small>${esc(label(c))}${yearTxt(people[c], 'birthDate') ? ' · * ' + yearTxt(people[c], 'birthDate') : ''}</small></button>`;
+  const br = branchOf(k);
+  const pages = bookPages(k);
+  box.innerHTML = `<div class="hint" style="margin-top:4px">Sešit je rozdělený na kapitoly podle prarodičů. Pište sem cokoli o jejich rodině – vzpomínky, příběhy,
+      co jste zjistili v matrikách. Ukládá se to samo a ostatní to hned vidí; do stránky, do které někdo právě píše, může psát jen on.</div>
+    <div class="btabs">${BOOK_CH.map(tab).join('')}</div>
+    <div class="bhead">${photoOK(p.photo) ? `<img src="${esc(p.photo)}" alt="">` : `<div class="noph">${male(k) ? '👴' : '👵'}</div>`}
+      <div><h3>Kapitola: ${esc(fullName(k) || label(k))}${p.maiden ? ' <small style="font-size:15px;color:var(--muted)">roz. ' + esc(p.maiden) + '</small>' : ''}</h3>
+      <div class="sub">${esc(label(k))} · <a href="#" data-goto="${k}">otevřít údaje</a></div></div></div>
+    ${br.length ? `<div class="bsec">Předci v této větvi</div>${br.map(r => `<div class="chips" style="margin-bottom:8px">${r.map(chip).join('')}</div>`).join('')}` : ''}
+    <div class="bsec">Zápisky</div>
+    ${pages.map((c, i) => `<div class="fld bpage" data-f="book${c}">
+        <label for="b_${c}"><span>${i === pages.length - 1 && !p['book' + c] ? (i ? 'Další stránka' : '1. stránka') : (i + 1) + '. stránka'}</span><span class="bcnt"></span></label>
+        <span class="lockb"></span>
+        <textarea id="b_${c}" data-bk="book${c}" maxlength="${BOOK_MAX}" placeholder="${i ? 'Pokračování…' : 'Co víme o této rodině…'}"></textarea></div>`).join('')}`;
+  box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { leaveBook(); ui.bookCh = b.dataset.ch; saveUI(); buildBook(); });
+  box.querySelectorAll('[data-goto]').forEach(b => b.onclick = e => {
+    e.preventDefault(); const c = b.dataset.goto; leaveBook(); $('#panel').close();
+    goTo(c); setTimeout(() => openPerson(c), 450);
+  });
+  box.querySelectorAll('[data-bk]').forEach(el => {
+    el.value = p[el.dataset.bk] || '';
+    el.addEventListener('focus', onBookFocus);
+    el.addEventListener('input', onBookInput);
+    el.addEventListener('blur', onBookBlur);
+  });
+  refreshBook();
+}
+function leaveBook(){ const a = document.activeElement; if(a && a.dataset && a.dataset.bk) a.blur(); }
+function growBook(el){ el.style.height = 'auto'; el.style.height = Math.max(160, el.scrollHeight + 2) + 'px'; }
+function refreshBook(){
+  const box = $('#bookBody'); if(!box || !$('#panel').open) return;
+  const k = bookCh(), p = people[k] || {};
+  const focused = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.bk;
+  if(!focused && bookSignature(k) !== bookSig){ const t = $('#panel').scrollTop; buildBook(); $('#panel').scrollTop = t; return; }
+  box.querySelectorAll('.bpage').forEach(w => {
+    const f = w.dataset.f, el = w.querySelector('textarea'), lk = fieldLock(k, f);
+    if(k + '|' + f !== myField){ const v = p[f] || ''; if(el.value !== v) el.value = v; }
+    w.classList.toggle('locked', !!lk);
+    if(lk){
+      const b = w.querySelector('.lockb'); b.textContent = `✎ ${lk.name} píše…`; b.style.background = safeColor(lk.color);
+      w.style.setProperty('--lc', safeColor(lk.color));
+      if(document.activeElement === el) el.blur();
+    }
+    el.disabled = !!lk;
+    const n = el.value.length; w.querySelector('.bcnt').textContent = n > BOOK_MAX * 0.8 ? `${n} / ${BOOK_MAX} znaků` : '';
+    growBook(el);
+  });
+}
+function onBookFocus(e){
+  const el = e.target, f = el.dataset.bk, k = bookCh();
+  if(fieldLock(k, f)){ el.blur(); return; }
+  myField = k + '|' + f; myFieldSince = Date.now();
+  track(); armIdle(el);
+}
+function onBookInput(e){
+  const el = e.target, f = el.dataset.bk, k = bookCh(), v = el.value;
+  setField(k, f, v.trim() ? v : null);
+  growBook(el);
+  const w = el.closest('.bpage'), n = v.length;
+  w.querySelector('.bcnt').textContent = n > BOOK_MAX * 0.8 ? `${n} / ${BOOK_MAX} znaků${n >= BOOK_MAX ? ' – pokračujte na další stránce' : ''}` : '';
+  clearTimeout(typingTimer);
+  const go = () => { lastTyping = Date.now(); bcast('typing', { key: k, field: f, value: v }); };
+  const wait = 250 - (Date.now() - lastTyping);
+  if(wait <= 0) go(); else typingTimer = setTimeout(go, wait);
+  armIdle(el);
+}
+function onBookBlur(){
+  onFieldBlur();
+  setTimeout(refreshBook, 0);       // případně přidá prázdnou stránku na konec
+}
+$('#bookBtn').onclick = () => openBook();
+
 /* ===== menu ===== */
 function openMenu(){
   const m = $('#menu');
@@ -1975,6 +2121,7 @@ function openMenu(){
     <h2>Možnosti</h2>
     <h3>Ve stromu</h3>
     <div class="hint">Nad nejstaršími předky jsou šipky ▲ – klepnutím se ukážou jejich rodiče, a tak dál bez omezení.
+      Šipkou ▼ nad kteroukoli osobou (třeba nad tátou nebo mámou) skryjete všechny její předky – hodí se, když vyplňujete jen jednu stranu rodiny.
       Celou generaci skryjete tlačítkem „skrýt“ na levém okraji. Strom jde přibližovat kolečkem myši nebo dvěma prsty a posouvat tažením.</div>
     <div class="row" style="margin-top:10px">
       <button class="btn sec" id="openAll">Ukázat o generaci víc</button><button class="btn sec" id="closeAll">Skrýt prázdné</button>
@@ -1983,7 +2130,8 @@ function openMenu(){
     <div class="row" style="margin-top:6px">
       <button class="btn sec" id="mTl">📅 Časová osa</button><button class="btn sec" id="mMap">🗺 Mapa míst</button>
       <button class="btn sec" id="mIss">⚠ Kontrola údajů${(() => { buildIndex(); const n = issues().length; return n ? ` (${n})` : ''; })()}</button>
-      <button class="btn sec" id="mAnn">🎂 Výročí a narozeniny</button></div>
+      <button class="btn sec" id="mAnn">🎂 Výročí a narozeniny</button>
+      <button class="btn sec" id="mBook">📖 Rodinný sešit</button></div>
     <h3>Historie</h3>
     <div class="hint">Každá změna se zapisuje – kdo, kdy a co změnil. Cokoli jde vrátit zpět, i odebranou osobu.</div>
     <div class="row" style="margin-top:10px"><button class="btn sec" id="hAll">🕓 Historie změn celého rodokmenu</button></div>
@@ -1996,6 +2144,7 @@ function openMenu(){
   </div>`;
   m.querySelector('#openAll').onclick = () => {
     ui.hideFrom = null;
+    ui.closed = {};
     for(const n of TOPS) if(genOf(n) >= BASE_G - 1 && genOf(n) < MAX_GEN) ui.open[n] = true;
     saveUI(); render(); m.close();
   };
@@ -2015,6 +2164,7 @@ function openMenu(){
   m.querySelector('#mMap').onclick = () => { m.close(); openMap(); };
   m.querySelector('#mIss').onclick = () => { m.close(); openIssues(); };
   m.querySelector('#mAnn').onclick = () => { m.close(); openAnniversaries(); };
+  m.querySelector('#mBook').onclick = () => { m.close(); openBook(); };
   m.querySelector('#mClose').onclick = () => m.close();
   m.showModal();
 }
