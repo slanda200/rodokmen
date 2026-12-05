@@ -1389,15 +1389,11 @@ function layoutN(n){
   return { sh: mergeSh(mergeSh(F.sh, M.sh), G), x: lineIt ? lineIt.x : gMid + off };
 }
 // Přímá linie prohlížejícího: on sám + jeho rodiče, prarodiče… (ne sourozenci předků)
+// (funguje pro kohokoli – i tetu, sestřenici nebo jejich děti; přiženění/přivdaní své předky ve stromu nemají)
 function directSet(){
-  const v = viewerKey(), num = k => /^\d+$/.test(k);
-  if(v && num(v)){ const n = +v, gn = genOf(n); return k => num(k) && genOf(+k) >= gn && (+k >> (genOf(+k) - gn)) === n; }
-  if(v && people[v] && people[v].sibOf){
-    const s = +people[v].sibOf, gs = genOf(s);
-    return k => k === v || (num(k) && genOf(+k) > gs && (+k >> (genOf(+k) - gs)) === s);
-  }
-  const kids = v === 'S' || v === 'D' ? [v] : ['S', 'D'];
-  return k => num(k) || kids.includes(k);
+  const v = viewerKey();
+  const sets = (v ? [v] : ['S', 'D']).map(ancOf);
+  return k => sets.some(s => s.has(k));
 }
 function cardHTML(key, x, y){
   const p = people[key], empty = !filled(p);
@@ -1464,7 +1460,8 @@ function render(refit){
     paths += `M${Math.min(lo, ...tx)} ${my}H${Math.max(hi, ...tx)}`;
     for(const t of tops) paths += `M${t.x} ${t.y}V${my}`;
     for(const x of xs) paths += `M${x} ${my}V${y}`;
-    if(p[0] === 'P' && isDir(String(2 * +p.slice(1)))){   // rodiče jsou v přímé linii → zvýraznit cestu k přímému dítěti
+    const pk = p[0] === 'P' ? [String(2 * +p.slice(1)), String(2 * +p.slice(1) + 1)] : [p.slice(1), ...spousesOf(p.slice(1))];
+    if(pk.some(isDir)){                 // rodiče jsou v přímé linii → zvýraznit cestu k přímému dítěti
       const dk = ch.filter(c => isDir(c.key)).map(c => c.x);
       if(dk.length){
         dpaths += `M${Math.min(...tx, ...dk)} ${my}H${Math.max(...tx, ...dk)}`;
