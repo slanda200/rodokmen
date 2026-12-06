@@ -259,7 +259,160 @@
   #bigph{padding:0;background:transparent;box-shadow:none;width:auto}
   #bigph img{max-width:92vw;max-height:88vh;display:block;border-radius:10px}
 
+  /* ===== nový vzhled: hlavička s pohledy ===== */
+  header{flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand .logo{width:34px;height:34px;border-radius:10px;background:var(--accent);display:flex;align-items:center;justify-content:center;font-size:18px;flex:none}
+  header .brand h1{flex:none}
+  nav.views{display:flex;gap:2px;background:var(--bg);border:1px solid var(--rule);border-radius:12px;padding:3px}
+  nav.views button{border:0;background:transparent;padding:7px 12px;border-radius:9px;font:600 14px var(--sans);color:var(--muted);cursor:pointer;white-space:nowrap}
+  nav.views button.on{background:var(--paper);color:var(--ink);box-shadow:0 1px 2px rgba(58,46,36,.08),0 2px 8px rgba(58,46,36,.08)}
+  nav.views button small{font-weight:600;font-size:11px;color:var(--accent);margin-left:3px}
+  .hsearch{flex:1;min-width:44px;max-width:340px;display:flex;align-items:center;gap:8px;height:40px;border:1px solid var(--line);border-radius:12px;
+    padding:0 12px;background:#fff;color:var(--muted);font:15px var(--sans);cursor:pointer;text-align:left;margin-right:auto;overflow:hidden;white-space:nowrap}
+  @media (max-width:980px){ nav.views{order:10;width:100%;overflow-x:auto} nav.views button{flex:1} }
+  @media (max-width:600px){ .hsearch span{display:none} .hsearch{flex:none;padding:0 10px;font-size:18px} .brand .logo{display:none} }
+  #v2,#fan,#list{position:absolute;inset:0;overflow:auto;display:none;background:var(--bg)}
+  body[data-view=v2] #v2,body[data-view=fan] #fan,body[data-view=list] #list{display:block}
+  body:not([data-view=v1]) #viewport,body:not([data-view=v1]) #genbar,body:not([data-view=v1]) #genBtn,
+  body:not([data-view=v1]) #zin,body:not([data-view=v1]) #zout,body:not([data-view=v1]) #zfit{display:none!important}
+  .box{background:var(--paper);border:1px solid var(--rule);border-radius:16px;box-shadow:0 1px 2px rgba(58,46,36,.06),0 4px 14px rgba(58,46,36,.07)}
+  .sg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+  .sg button{border:0;background:transparent;padding:6px 12px;font:600 14px var(--sans);color:var(--muted);cursor:pointer}
+  .sg button.on{background:var(--accent-soft);color:var(--accent)}
+  .vbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 12px;font:600 14px var(--sans);cursor:pointer;color:var(--ink);white-space:nowrap}
+  .vbtn.p{background:var(--accent);border-color:var(--accent);color:#fff}
+  .vbtn:hover{filter:brightness(.97)}
+
+  /* ===== karta osoby ===== */
+  #pcard{width:min(1120px,calc(100vw - 24px));background:var(--bg)}
+  .pc-top{position:sticky;top:0;z-index:3;display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--paper);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+  .pc-top .sp{flex:1}
+  .pc-top .x{border:0;background:none;font-size:26px;line-height:1;color:var(--muted);cursor:pointer;padding:0 6px}
+  .pc-body{padding:16px 18px 26px}
+  .pc-crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:12px}
+  .pc-crumbs b{color:var(--ink);margin-right:4px}
+  .pc-crumbs button{background:var(--paper);border:1px solid var(--rule);border-radius:999px;padding:2px 10px;cursor:pointer;font:13px var(--sans);color:var(--ink)}
+  .pc-crumbs button.cur{background:var(--accent);color:#fff;border-color:var(--accent);cursor:default}
+  .pc-hero{display:flex;gap:20px;align-items:center;padding:20px 22px}
+  .pc-por{width:100px;height:100px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font:600 36px var(--serif);object-fit:cover;border:3px solid}
+  .pc-por.m{background:var(--male);border-color:var(--male-b);color:var(--male-t)}
+  .pc-por.f{background:var(--female);border-color:var(--female-b);color:var(--female-t)}
+  img.pc-por{cursor:zoom-in;background:var(--bg)}
+  .pc-hero h2{font:700 30px/1.15 var(--serif);margin:0}
+  .pc-hero h2 small{font:400 17px var(--sans);color:var(--muted)}
+  .pc-life{color:var(--muted);font-size:16.5px;margin-top:4px}
+  .pc-sub{font-size:14px;color:var(--muted);margin-top:2px}
+  .pc-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .pc-chip{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:0;font-family:var(--sans)}
+  .pc-chip.g{background:#e6efe1;color:#3f6a35}
+  .pc-chip.w{background:#fbeccc;color:#8a5a0c;cursor:pointer}
+  .pc-grid{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:16px;margin-top:16px;align-items:start}
+  .pc-main{display:grid;gap:16px;min-width:0}
+  .pc-sec{padding:16px 20px}
+  .pc-sec h3{font:600 18px var(--serif);margin:0 0 12px;display:flex;align-items:baseline;gap:8px}
+  .pc-sec h3 small{font:400 13px var(--sans);color:var(--muted)}
+  .pc-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px 18px;font-size:15px}
+  .pc-facts small{display:block;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+  .pc-tl{position:relative;margin:0;padding:0 0 0 26px;list-style:none;font-size:15.5px}
+  .pc-tl:before{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:2px;background:var(--rule)}
+  .pc-tl li{position:relative;padding:0 0 12px}
+  .pc-tl li:before{content:"";position:absolute;left:-23px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--paper);border:2px solid var(--line)}
+  .pc-tl li.k:before{background:var(--accent);border-color:var(--accent)}
+  .pc-tl .y{font-weight:700;color:var(--accent);display:inline-block;min-width:48px}
+  .pc-tl .age{font-size:12.5px;color:var(--muted)}
+  .pc-tl a{color:inherit;cursor:pointer;text-decoration:underline dotted}
+  .pc-txt{font-size:15.5px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}
+  .pc-txt + .pc-txt{margin-top:10px}
+  .pc-txt a,.pc-src a{color:var(--accent);font-weight:600}
+  .pc-src{margin:0;padding:0;list-style:none;font-size:14.5px}
+  .pc-src li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--rule);overflow-wrap:anywhere}
+  .pc-src li:first-child{border-top:0}
+  .pc-src .t{width:30px;height:38px;border-radius:4px;background:linear-gradient(135deg,#e9dcc3,#d7c3a0);flex:none;display:flex;align-items:center;justify-content:center}
+  .pc-q{border-left:4px solid #b07a1e;background:#fdf6e6}
+  .pc-q ul{margin:0;padding-left:18px;font-size:15px}
+  .pc-fam h4{font:700 12px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 4px}
+  .pc-fam h4:first-of-type{margin-top:0}
+  .prow{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;cursor:pointer;width:100%;border:0;background:transparent;text-align:left;font:15px var(--sans);color:var(--ink)}
+  .prow:hover{background:var(--bg)}
+  .prow .pic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 13px var(--sans);flex:none;object-fit:cover}
+  .prow.m .pic{background:var(--male);color:var(--male-t);border:1.5px solid var(--male-b)}
+  .prow.f .pic{background:var(--female);color:var(--female-t);border:1.5px solid var(--female-b)}
+  .prow .pt{min-width:0;flex:1}
+  .prow b{display:block;font-weight:600;line-height:1.2}
+  .prow small{display:block;font-size:13px;color:var(--muted);line-height:1.3}
+  .prow .go{color:var(--line);font-size:20px}
+  .prow.dl{background:#f7efe2}
+  .prow.dl b:after{content:"přímá linie";font:700 10px var(--sans);color:#fff;background:var(--accent);border-radius:999px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+  .prow.empty b{color:var(--muted);font-weight:400}
+  @media (max-width:860px){ .pc-grid{grid-template-columns:1fr} .pc-fam{order:-1} }
+  @media (max-width:560px){ .pc-hero{flex-direction:column;text-align:center;padding:16px} .pc-chips{justify-content:center} .pc-body{padding:12px 10px 20px} .pc-hero h2{font-size:25px} }
+
+  /* ===== strom v2 (zaměřený na jednoho člověka) ===== */
+  .v2-bar{position:sticky;top:0;left:0;z-index:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;
+    background:rgba(246,240,228,.96);border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted)}
+  .v2-bar b{color:var(--ink)}
+  .v2-bar .sp{flex:1}
+  .v2-stage{position:relative;margin:34px 24px 40px}
+  .v2-stage svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+  .v2-stage path{fill:none;stroke:var(--line);stroke-width:1.6}
+  .v2-stage path.dl{stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .v2-colh{position:absolute;top:-24px;font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);white-space:nowrap}
+  .vc{position:absolute;transform:translateY(-50%);background:#fff;border:1px solid var(--line);border-left:5px solid var(--male-b);border-radius:12px;
+    padding:7px 32px 7px 11px;cursor:pointer;box-shadow:0 1px 2px rgba(58,46,36,.06),0 4px 14px rgba(58,46,36,.07);min-width:0}
+  .vc.f{border-left-color:var(--female-b)}
+  .vc.dl{box-shadow:0 0 0 2px var(--accent),0 4px 14px rgba(58,46,36,.1)}
+  .vc.empty{border-style:dashed;border-left-width:1px;background:transparent;box-shadow:none;color:var(--muted);text-align:center;padding-right:11px}
+  .vc .r{font:700 10.5px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vc .n{font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .vc .d{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vc .d.est{font-style:italic}
+  .vc .vgo{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:24px;height:24px;border-radius:50%;border:1px solid var(--line);
+    background:var(--paper);color:var(--accent);font:700 15px var(--sans);cursor:pointer;padding:0;line-height:1}
+  .vc .vgo:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .vc.big{padding:14px 16px;border:2px solid var(--accent);border-left-width:6px;cursor:default}
+  .vc.big .n{font:700 21px/1.2 var(--serif);-webkit-line-clamp:3}
+  .vc.big .d{white-space:normal}
+  .vc.big .ph{width:56px;height:56px;border-radius:50%;object-fit:cover;float:right;margin:0 0 6px 8px;border:2px solid var(--paper)}
+  .vc .sub{margin-top:9px;padding-top:7px;border-top:1px solid var(--rule);font-size:13.5px;line-height:1.45}
+  .vc .sub > b{display:block;font:700 10.5px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .vc .lnk{color:var(--ink);cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+  .vc .lnk:hover{color:var(--accent)}
+  .vc .acts{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
+  .v2m{max-width:560px;margin:0 auto;padding:14px 14px 40px;display:flex;flex-direction:column;gap:8px}
+  .v2m .vc{position:relative;transform:none;padding-right:11px}
+  .v2m .lab{font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;margin-top:6px}
+  .v2m .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .v2m .g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+  .v2m .g4 .vc{padding:5px 7px;border-left-width:4px} .v2m .g4 .n{font-size:12.5px} .v2m .g4 .d{font-size:11.5px}
+  .v2m .line{width:2px;height:16px;background:var(--line);margin:0 auto}
+
+  /* ===== vějíř a seznam ===== */
+  .fan-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:18px;max-width:1400px;margin:0 auto;align-items:start}
+  #fanSvg{width:100%;height:auto;display:block}
+  #fanSvg path{stroke:#fffcf6;stroke-width:1.1;cursor:pointer}
+  #fanSvg path:hover{opacity:.72}
+  .fan-leg{display:flex;align-items:center;gap:8px;font-size:14px;margin:5px 0}
+  .fan-leg i{width:14px;height:14px;border-radius:4px;flex:none}
+  .fan-st{display:grid;grid-template-columns:1fr auto;font-size:14px;gap:2px 10px}
+  .fan-bar{grid-column:1/3;height:9px;border-radius:999px;background:var(--rule);overflow:hidden;margin:0 0 7px}
+  .fan-bar b{display:block;height:100%;background:var(--accent)}
+  @media (max-width:900px){ .fan-wrap{grid-template-columns:1fr;padding:10px} }
+  .lst{max-width:1150px;margin:0 auto;padding:16px}
+  .lst-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .lst-bar input{flex:1;min-width:200px}
+  .lt{width:100%;border-collapse:collapse;font-size:15px}
+  .lt th{text-align:left;font:700 11.5px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:12px 14px;border-bottom:1px solid var(--rule)}
+  .lt td{padding:9px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+  .lt tr[data-card]{cursor:pointer}
+  .lt tr[data-card]:hover td{background:var(--bg)}
+  .lt td:first-child{border-left:4px solid transparent}
+  .lt tr.m td:first-child{border-left-color:var(--male-b)} .lt tr.f td:first-child{border-left-color:var(--female-b)}
+  .lt small{color:var(--muted)}
+  @media (max-width:700px){ .lt .hm{display:none} .lst{padding:10px} }
+
   @media print{
+    #v2,#fan,#list,#pcard{display:none!important}
     header,#profiles,#toast,#genbar,#annv{display:none!important} #printTitle{display:block} body{overflow:visible;background:#fff} #vwrap,#viewport{position:static;overflow:visible} .tog,.card .dots,.card .lock,.card .plus,#genBtn{display:none!important}
     html,body{height:auto} #stage{margin:0 auto} .card .add{visibility:hidden} .card{box-shadow:none}
   }
@@ -268,11 +421,17 @@
 </head>
 <body>
 <header>
-  <h1>Rodokmen <small id="prog"></small></h1>
+  <div class="brand"><span class="logo">🌳</span><h1>Rodokmen <small id="prog"></small></h1></div>
+  <nav class="views" id="views">
+    <button data-view="v1" title="Původní velký strom všech generací">Strom v1</button>
+    <button data-view="v2" title="Nový strom zaměřený na jednoho člověka">Strom v2<small>nový</small></button>
+    <button data-view="fan" title="Vějíř předků">Vějíř</button>
+    <button data-view="list" title="Seznam všech lidí">Seznam lidí</button>
+  </nav>
+  <button class="hsearch" id="searchBtn" aria-label="Hledat" title="Hledat">🔍 <span>Hledat jméno, obec, rok…</span></button>
   <div class="others" id="others"></div>
   <span id="sync"></span>
   <button class="hbtn" id="bookBtn" aria-label="Sešit" title="Rodinný sešit">📖</button>
-  <button class="hbtn" id="searchBtn" aria-label="Hledat" title="Hledat">🔍</button>
   <button class="me" id="meBtn" title="Změnit profil"></button>
   <button class="hbtn" id="zout" aria-label="Oddálit">−</button>
   <button class="hbtn" id="zfit" aria-label="Celý strom" title="Celý strom">⤢</button>
@@ -280,7 +439,8 @@
   <button class="hbtn" id="menuBtn" aria-label="Menu">☰</button>
 </header>
 <div id="printTitle"></div>
-<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div><button id="genBtn" hidden></button><div id="annv" hidden></div></div>
+<div id="vwrap"><div id="viewport"><div id="stage"><div id="tree"></div></div></div><div id="genbar"></div><button id="genBtn" hidden></button><div id="annv" hidden></div>
+  <div id="v2"></div><div id="fan"></div><div id="list"></div></div>
 
 <div id="profiles" hidden></div>
 <dialog id="dlg"></dialog>
@@ -291,6 +451,7 @@
 <dialog id="bigph"></dialog>
 <dialog id="addm"></dialog>
 <dialog id="panel"></dialog>
+<dialog id="pcard"></dialog>
 <div id="toast"></div>
 <input type="file" id="photoIn" accept="image/*" hidden>
 <input type="file" id="importIn" accept="application/json,.json" hidden>
@@ -1160,13 +1321,16 @@ function closePerson(fromHistory){
   leaveField();
   current = null;
   if(dlg.open) dlg.close();
-  if(!fromHistory && history.state && history.state.dlg) history.back();
+  if(!fromHistory && history.state && history.state.dlg){ ignorePop++; history.back(); }
   track(); scheduleFlush(50);
   render(false);
 }
 $('#dlg').addEventListener('cancel', e => { e.preventDefault(); closePerson(); });
+let ignorePop = 0;          // history.back() voláme sami → tu jednu událost „zpět“ přeskočit
 window.addEventListener('popstate', () => {
+  if(ignorePop){ ignorePop--; return; }
   if($('#dlg').open) closePerson(true);
+  else if($('#pcard').open) closeCard(true);
   const m = $('#menu'); if(m.open) m.close();
 });
 
@@ -1334,7 +1498,7 @@ function openSearch(){
       return `<button class="sr ${male(k) ? 'm' : 'f'}" data-k="${k}">${esc(fullName(k) || '(bez jména)')}${p.maiden ? ' (roz. ' + esc(p.maiden) + ')' : ''}
         <small>${esc(label(k))}${by ? ' · * ' + by : ''}${dy ? ' · † ' + dy : ''}${p.birthPlace ? ' · ' + esc(p.birthPlace) : ''}</small></button>`;
     }).join('') : '<div class="hint">Nic nenalezeno.</div>';
-    out.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { d.close(); goTo(b.dataset.k); });
+    out.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { d.close(); goTo(b.dataset.k); openCard(b.dataset.k); });
   };
   q.oninput = run;
   d.querySelector('#sClose').onclick = () => d.close();
@@ -1342,6 +1506,8 @@ function openSearch(){
 }
 function goTo(k){
   buildIndex();
+  if(ui.view === 'v2'){ if(exists(k)){ ui.v2focus = k; saveUI(); renderV2(true); } return; }
+  if(ui.view !== 'v1') return;
   let a = k;
   for(let d = 0; d < 30 && (kindOf(a) === 'child' || kindOf(a) === 'spouse'); d++) a = kindOf(a) === 'child' ? people[a].childOf : people[a].spouseOf;
   const p = pos(a); if(!p) return;
@@ -1550,7 +1716,8 @@ function render(refit){
   }
   renderGenbar();
   applyZoom();
-  if(refit !== false) fit();
+  if(refit !== false && ui.view === 'v1') fit();
+  if(!PRINT){ if(ui.view !== 'v1') renderView(); if(cardKey) refreshCard(); }
 }
 /* boční lišta generací – skrytí celé generace */
 let ROWY = {}, TOPS = [], FULLTOP = 0, ROWERA = {};
@@ -1624,7 +1791,7 @@ $('#tree').addEventListener('click', e => {
     else { ui.closed[n] = true; toast('Předci jsou skrytí jen u vás – údaje zůstávají. Vrátíte je tlačítkem „▲ ukázat předky“.'); }
     saveUI(); render(false); return;
   }
-  const c = e.target.closest('.card'); if(c) openPerson(c.dataset.n);
+  const c = e.target.closest('.card'); if(c) openCard(c.dataset.n);
 });
 
 /* ===== „+“: přidání příbuzného k osobě ===== */
@@ -1814,7 +1981,7 @@ function openPanel(title, html, cls = ''){
   d.innerHTML = `<div class="pad"><div class="row" style="justify-content:space-between;align-items:flex-start;flex-wrap:nowrap">
       <h2>${title}</h2><button class="btn sec small" id="pnClose">Zavřít</button></div>${html}</div>`;
   d.querySelector('#pnClose').onclick = () => d.close();
-  d.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { d.close(); goTo(b.dataset.go); setTimeout(() => openPerson(b.dataset.go), 450); });
+  d.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { d.close(); goTo(b.dataset.go); openCard(b.dataset.go); });
   if(!d.open) d.showModal();
   return d;
 }
@@ -1899,7 +2066,7 @@ async function openMap(){
   };
   $('#map').addEventListener('click', e => {
     const a = e.target.closest('[data-go]'); if(!a) return;
-    e.preventDefault(); d.close(); goTo(a.dataset.go); setTimeout(() => openPerson(a.dataset.go), 450);
+    e.preventDefault(); d.close(); goTo(a.dataset.go); openCard(a.dataset.go);
   });
   setTimeout(() => map.invalidateSize(), 50);
   let done = 0;
@@ -2021,7 +2188,7 @@ function showAnnvBanner(){
   el.hidden = false;
   el.querySelector('#annvX').onclick = () => { ui.annvSeen = day; saveUI(); el.hidden = true; };
   el.querySelector('#annvAll').onclick = openAnniversaries;
-  el.querySelectorAll('.an').forEach(a => a.onclick = () => goTo(a.dataset.k));
+  el.querySelectorAll('.an').forEach(a => a.onclick = () => { goTo(a.dataset.k); openCard(a.dataset.k); });
 }
 
 /* --- 7. tisk jedné větve --- */
@@ -2072,6 +2239,7 @@ function doPrint(st){
   const root = st.root, plan = printPlan(st);
   const title = root === 1 ? 'Rodokmen' : root === 2 ? 'Rodokmen – tátova strana' : root === 3 ? 'Rodokmen – mámina strana' : `Rodokmen – ${label(String(root))}${fullName(String(root)) ? ' ' + fullName(String(root)) : ''} a předci`;
   PRINT = { root, who: st.who, noEmpty: st.noEmpty };
+  document.body.dataset.view = 'v1';          // tiskne se vždy velký strom (v1)
   render(false);
   $('#printTitle').textContent = `${title} · ${new Date().toLocaleDateString('cs-CZ')}`;
   $('#pageStyle').textContent = `@page{size:${plan.pw}mm ${plan.ph}mm;margin:8mm}`;
@@ -2080,7 +2248,7 @@ function doPrint(st){
   stage.style.width = tree.dataset.w * z + 'px'; stage.style.height = tree.dataset.h * z + 'px';
   setTimeout(() => window.print(), 250);
 }
-window.addEventListener('afterprint', () => { if(!PRINT) return; PRINT = null; $('#pageStyle').textContent = ''; render(false); fit(); });
+window.addEventListener('afterprint', () => { if(!PRINT) return; PRINT = null; $('#pageStyle').textContent = ''; document.body.dataset.view = ui.view; render(false); if(ui.view === 'v1') fit(); });
 
 /* ===== rodinný sešit ===== */
 // Kapitola = jeden z prarodičů (uzly 4–7). Text se ukládá k té osobě do políček bookA, bookB… (stránky po max. 20 000 znacích),
@@ -2142,7 +2310,7 @@ function buildBook(){
   box.querySelectorAll('[data-ch]').forEach(b => b.onclick = () => { leaveBook(); ui.bookCh = b.dataset.ch; saveUI(); buildBook(); });
   box.querySelectorAll('[data-goto]').forEach(b => b.onclick = e => {
     e.preventDefault(); const c = b.dataset.goto; leaveBook(); $('#panel').close();
-    goTo(c); setTimeout(() => openPerson(c), 450);
+    goTo(c); openCard(c);
   });
   box.querySelectorAll('[data-bk]').forEach(el => {
     el.value = p[el.dataset.bk] || '';
@@ -2253,10 +2421,403 @@ function openMenu(){
 }
 $('#menuBtn').onclick = openMenu;
 
+/* ===== nový vzhled: pohledy Strom v1 / Strom v2 / Vějíř / Seznam ===== */
+const VIEWS = ['v1', 'v2', 'fan', 'list'];
+if(!VIEWS.includes(ui.view)) ui.view = 'v2';
+document.body.dataset.view = ui.view;
+function setView(v){
+  if(!VIEWS.includes(v)) v = 'v2';
+  ui.view = v; if(v === 'v1' || v === 'v2') ui.lastTree = v; saveUI();
+  document.body.dataset.view = v;
+  document.querySelectorAll('#views [data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === v));
+  render(v === 'v1' ? undefined : false);
+}
+function renderView(){ if(ui.view === 'v2') renderV2(); else if(ui.view === 'fan') renderFan(); else if(ui.view === 'list') renderList(); }
+$('#views').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if(b) setView(b.dataset.view); });
+function showInTree(k){
+  if(ui.view !== 'v1' && ui.view !== 'v2') setView(ui.lastTree === 'v1' ? 'v1' : 'v2');
+  goTo(k);
+}
+// krátký popis života: „1801–1870“, „* 1925“, „cca 1880–1950“
+function lifeShort(k){
+  const p = people[k] || {}, by = yearTxt(p, 'birthDate'), dy = yearTxt(p, 'deathDate'), dead = flagOn(k, 'dead');
+  if(by && dy) return `${by}–${dy}`;
+  if(by) return dead ? `${by}–?` : `* ${by}`;
+  if(dy) return `† ${dy}`;
+  const eb = estBirth(k);
+  return eb != null ? (dead ? `cca ${eraTxt(eb)}` : `* cca ${r10(eb)}`) : '';
+}
+const linkify = s => esc(s).replace(/(https?:\/\/[^\s<]+|(?:www\.)?ebadatelna\.soapraha\.cz\/[^\s<,;)]+)/g,
+  u => `<a href="${u.startsWith('http') ? u : 'https://' + u}" target="_blank" rel="noopener">${u}</a>`);
+
+/* --- karta osoby (čtení; úpravy až tlačítkem „Upravit“) --- */
+let cardKey = null;
+function openCard(k){
+  buildIndex();
+  if(!k || !exists(k)) return;
+  const d = $('#pcard'), first = !d.open;
+  cardKey = k; drawCard();
+  if(first){ d.showModal(); history.pushState({ card: 1 }, ''); }
+  d.scrollTop = 0;
+}
+function closeCard(fromHistory){
+  const d = $('#pcard'); cardKey = null;
+  if(d.open) d.close();
+  if(!fromHistory && history.state && history.state.card){ ignorePop++; history.back(); }
+}
+function refreshCard(){
+  if(!cardKey || !$('#pcard').open) return;
+  if(!exists(cardKey)){ closeCard(); return; }
+  const d = $('#pcard'), t = d.scrollTop; drawCard(); d.scrollTop = t;
+}
+$('#pcard').addEventListener('cancel', e => { e.preventDefault(); closeCard(); });
+function relPath(V, T){                // cesta „já › rodič › … › osoba“
+  if(!V || V === T) return [];
+  const b = blood(V, T);
+  if(b) return [...b.pv, ...b.pt.slice(0, -1).reverse()];
+  if(kindOf(T) === 'spouse'){ const q = people[T].spouseOf, r = blood(V, q); if(r) return [...r.pv, ...r.pt.slice(0, -1).reverse(), T]; }
+  return [];
+}
+function storyOf(k){                   // životní příběh poskládaný z údajů osoby a její rodiny
+  const p = people[k] || {}, m = male(k), ev = [], fam = familyOf(k);
+  const b = parseDate(p.birthDate), dead = flagOn(k, 'dead'), dd = dead ? parseDate(p.deathDate) : null;
+  const add = (d, html, imp) => { if(d) ev.push({ d, html, imp }); };
+  const who = c => fullName(c) ? `<a data-card="${c}">${esc(fullName(c))}</a>` : '';
+  add(b, `${m ? 'Narodil' : 'Narodila'} se${p.birthPlace ? ' – ' + esc(p.birthPlace) : ''}.`, true);
+  MAR_SUF.forEach(s => {
+    const md = parseDate(p['marriageDate' + s]); if(!md) return;
+    const sk = !s ? spouseKeyOf(k) : null, on = sk && fullName(sk) ? who(sk) + (people[sk].maiden ? ' roz. ' + esc(people[sk].maiden) : '') : esc(p['spouse' + s] || '');
+    add(md, `${m ? 'Oženil se' : 'Vdala se'}${p['marriagePlace' + s] ? ' – ' + esc(p['marriagePlace' + s]) : ''}.${on ? (m ? ' Manželka: ' : ' Manžel: ') + on + '.' : ''}`, true);
+  });
+  for(const c of fam.kids){
+    const cb = parseDate((people[c] || {}).birthDate); if(!cb) continue;
+    add(cb, `${male(c) ? 'Narodil se syn' : 'Narodila se dcera'} ${who(c) || ''}.`.replace(' .', '.'), false);
+  }
+  const deathOf = (c, mw, fw) => {
+    const q = people[c] || {}; if(!flagOn(c, 'dead')) return;
+    const qd = parseDate(q.deathDate); if(!qd || (b && qd.y < b.y)) return;
+    add(qd, `${male(c) ? 'Zemřel ' + mw : 'Zemřela ' + fw} ${who(c)}.`.replace(' .', '.'), false);
+  };
+  for(const c of fam.par) deathOf(c, 'otec', 'matka');
+  for(const c of fam.sp) deathOf(c, 'manžel', 'manželka');
+  if(dd){
+    const age = b && dd.y - b.y >= 0 && dd.y - b.y < 125 ? dd.y - b.y : null;
+    add(dd, `${m ? 'Zemřel' : 'Zemřela'}${age != null ? ` ve věku ${age} let` : ''}${p.deathPlace ? ' – ' + esc(p.deathPlace) : ''}.${p.burial ? ' Pohřben' + (m ? '' : 'a') + ': ' + esc(p.burial) + '.' : ''}`, true);
+  }
+  return ev.filter(e => !dd || e.imp || e.d.y <= dd.y + 1)
+    .sort((a, c) => a.d.y - c.d.y || (a.d.m || 0) - (c.d.m || 0) || (a.d.d || 0) - (c.d.d || 0))
+    .map(e => ({ ...e, age: b && e.d.y - b.y > 0 && e.d.y - b.y < 125 && e.d.y !== b.y ? e.d.y - b.y : null }));
+}
+function drawCard(){
+  const k = cardKey, p = people[k] || {}, d = $('#pcard'), m = male(k), sx = m ? 'm' : 'f';
+  const fam = familyOf(k), isDir = directSet(), V = viewerKey() || 'S';
+  const name = fullName(k), dead = flagOn(k, 'dead');
+  // horní řádek: jak jsme příbuzní
+  const path = relPath(V, k);
+  const crumbs = path.length > 1 ? `<div class="pc-crumbs"><b>Jak jsme příbuzní:</b>${path.map((c, i) =>
+    `${i ? '›' : ''}<button ${c === k ? 'class="cur"' : `data-card="${c}"`}>${esc((people[c] || {}).first || fullName(c) || label(c))}</button>`).join('')}</div>` : '';
+  // hlavička
+  const life = [p.birthDate || p.birthPlace ? '* ' + [p.birthDate, p.birthPlace].filter(Boolean).join(', ') : '',
+    dead ? '† ' + ([p.deathDate, p.deathPlace].filter(Boolean).join(', ') || 'datum úmrtí neznámé') : ''].filter(Boolean).join('  ·  ');
+  const myIss = issues().filter(i => i.k === k);
+  const eb = !year(p.birthDate) ? estBirth(k) : null;
+  const rel = label(k), ch = chain(k);
+  const chips = [`<span class="pc-chip">${esc(rel)}</span>`,
+    p.job ? `<span class="pc-chip g">${esc(p.job.length > 60 ? p.job.slice(0, 60) + '…' : p.job)}</span>` : '',
+    eb != null ? `<span class="pc-chip">${m ? 'žil' : 'žila'} přibližně ${eraTxt(eb)}</span>` : '',
+    myIss.length ? `<button class="pc-chip w" id="pcIss">${myIss.length} ${myIss.length === 1 ? 'věc' : myIss.length < 5 ? 'věci' : 'věcí'} k ověření</button>` : ''].join('');
+  const por = photoOK(p.photo) ? `<img class="pc-por ${sx}" src="${esc(p.photo)}" alt="" id="pcPh">`
+    : `<div class="pc-por ${sx}">${esc(initials(name) || (m ? '👨' : '👩'))}</div>`;
+  // základní údaje
+  const facts = [];
+  const fact = (t, v) => { if(v) facts.push(`<div><small>${t}</small>${v}</div>`); };
+  fact('Narození', [p.birthDate, p.birthPlace].filter(Boolean).map(esc).join('<br>'));
+  if(p.maiden) fact('Rodné příjmení', esc(p.maiden));
+  const mc = marCount(k);
+  MAR_SUF.slice(0, mc).forEach((s, i) => {
+    const sk = !s ? spouseKeyOf(k) : null, on = sk && fullName(sk) ? fullName(sk) + (people[sk].maiden ? ' roz. ' + people[sk].maiden : '') : p['spouse' + s];
+    const v = [[p['marriageDate' + s], p['marriagePlace' + s]].filter(Boolean).join(', '), on && (m ? 'manželka: ' : 'manžel: ') + on, p['marriageEnd' + s]].filter(Boolean).map(esc).join('<br>');
+    fact(mc > 1 ? `${i + 1}. sňatek` : 'Sňatek', v);
+  });
+  if(dead) fact('Úmrtí', [p.deathDate, p.deathPlace].filter(Boolean).map(esc).join('<br>') || '<span style="color:var(--muted)">datum neznámé</span>');
+  fact(m ? 'Pohřben' : 'Pohřbena', esc(p.burial || ''));
+  fact('Bydliště', esc(p.residence || '')); fact('Povolání', esc(p.job || ''));
+  fact('Vzdělání', esc(p.education || '')); fact('Náboženství', esc(p.religion || '')); fact('Přezdívka', esc(p.nick || ''));
+  // příběh
+  const st = storyOf(k);
+  const story = st.length ? `<div class="box pc-sec"><h3>Životní příběh <small>poskládaný z údajů v rodokmenu</small></h3><ul class="pc-tl">${st.map(e =>
+    `<li class="${e.imp ? 'k' : ''}"><span class="y">${e.d.y}</span> ${e.html}${e.age != null ? ` <span class="age">· ${e.age} let</span>` : ''}</li>`).join('')}</ul></div>` : '';
+  // poznámky a prameny
+  const texts = [['notes', ''], ['kids', 'Děti'], ['children', 'Původní poznámka o dětech'], ['siblings', 'Původní poznámka o sourozencích']]
+    .filter(([f]) => p[f]).map(([f, t]) => `${t ? `<div class="pc-sub" style="font-weight:700;margin-top:10px">${t}</div>` : ''}<p class="pc-txt">${linkify(p[f])}</p>`).join('');
+  const srcs = (p.sources || '').split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const bookP = BOOK_CH.includes(k) && [...BOOK_PAGES].some(c => p['book' + c]);
+  // rodina
+  const prow = c => {
+    const q = people[c] || {}, empty = !filled(q), ls = lifeShort(c);
+    const pic = photoOK(q.photo) ? `<img class="pic" src="${esc(q.photo)}" alt="" loading="lazy">` : `<span class="pic">${esc(initials(fullName(c)) || '?')}</span>`;
+    return `<button class="prow ${male(c) ? 'm' : 'f'} ${isDir(c) && c !== k ? 'dl' : ''} ${empty ? 'empty' : ''}" ${empty ? `data-edit="${c}"` : `data-card="${c}"`}>${pic}
+      <span class="pt"><b>${esc(fullName(c) || (empty ? '+ doplnit' : label(c)))}</b><small>${esc(cap(label(c)))}${ls ? ' · ' + esc(ls) : ''}</small></span><span class="go">›</span></button>`;
+  };
+  const inlaws = [];
+  for(const s of fam.sp) for(const q of familyOf(s).par) if(filled(people[q]) && !inlaws.includes(q)) inlaws.push(q);
+  const grp = [['Rodiče', fam.par], [fam.sp.length > 1 ? 'Manželé' : m ? 'Manželka' : 'Manžel', fam.sp], [`Děti`, fam.kids],
+    ['Sourozenci', fam.sib], [m ? 'Tchán a tchyně' : 'Tchán a tchyně', inlaws]].filter(([, ks]) => ks.length);
+  const famHTML = grp.map(([t, ks]) => `<h4>${t}${ks.length > 2 && t !== 'Rodiče' ? ` (${ks.length})` : ''}</h4>${ks.map(prow).join('')}`).join('');
+  d.innerHTML = `<div class="pc-top">
+      <button class="vbtn p" id="pcEdit">✎ Upravit údaje</button>
+      <button class="vbtn" id="pcTree">🌳 Ukázat ve stromu</button>
+      <button class="vbtn" id="pcAdd">+ Přidat příbuzného</button>
+      <button class="vbtn" id="pcHist">🕓 Historie</button>
+      <span class="sp"></span><button class="x" id="pcClose" title="Zavřít" aria-label="Zavřít">×</button></div>
+    <div class="pc-body">${crumbs}
+      <div class="box pc-hero">${por}<div style="min-width:0">
+        <h2>${esc(name || label(k))}${p.maiden ? ` <small>roz. ${esc(p.maiden)}</small>` : ''}</h2>
+        ${life ? `<div class="pc-life">${esc(life)}</div>` : ''}
+        ${ch && ch.toLowerCase() !== rel.toLowerCase() && !isKid(k) ? `<div class="pc-sub">pro ${esc(kidNames())}: ${esc(ch)}</div>` : ''}
+        <div class="pc-chips">${chips}</div></div></div>
+      <div class="pc-grid">
+        <div class="pc-main">
+          ${facts.length ? `<div class="box pc-sec"><h3>Základní údaje</h3><div class="pc-facts">${facts.join('')}</div></div>`
+            : `<div class="box pc-sec"><h3>Základní údaje</h3><div class="hint">Zatím tu nic není. <a href="#" id="pcEdit2">Doplnit údaje</a></div></div>`}
+          ${story}
+          ${myIss.length ? `<div class="box pc-sec pc-q" id="pcQ"><h3>K ověření</h3><ul>${myIss.map(i => `<li>${esc(i.msg)}</li>`).join('')}</ul></div>` : ''}
+          ${texts ? `<div class="box pc-sec"><h3>Příběhy a poznámky</h3>${texts}</div>` : ''}
+          ${srcs.length ? `<div class="box pc-sec"><h3>Prameny <small>odkud informace</small></h3><ul class="pc-src">${srcs.map(s => `<li><span class="t">📜</span><span>${linkify(s)}</span></li>`).join('')}</ul></div>` : ''}
+          ${bookP ? `<div class="box pc-sec"><h3>Rodinný sešit</h3><button class="vbtn" id="pcBook">📖 Otevřít kapitolu ${esc(name || label(k))}</button></div>` : ''}
+        </div>
+        <div class="box pc-sec pc-fam"><h3>Rodina</h3>${famHTML || '<div class="hint">Zatím bez příbuzných.</div>'}
+          <div style="margin-top:12px"><button class="vbtn" id="pcAdd2" style="width:100%">+ Přidat příbuzného</button></div></div>
+      </div>
+      <div class="saved">${meta[k] && meta[k].by ? `Naposledy upravil(a): ${esc(meta[k].by)}${meta[k].at ? ', ' + esc(fmtWhen(meta[k].at)) : ''}` : ''}</div>
+    </div>`;
+  const edit = c => openPerson(c);
+  d.querySelector('#pcEdit').onclick = () => edit(k);
+  const e2 = d.querySelector('#pcEdit2'); if(e2) e2.onclick = e => { e.preventDefault(); edit(k); };
+  d.querySelector('#pcTree').onclick = () => { closeCard(); showInTree(k); };
+  d.querySelector('#pcAdd').onclick = d.querySelector('#pcAdd2').onclick = () => openAddMenu(k);
+  d.querySelector('#pcHist').onclick = () => openHistory(k);
+  d.querySelector('#pcClose').onclick = () => closeCard();
+  const iss = d.querySelector('#pcIss'); if(iss) iss.onclick = () => d.querySelector('#pcQ').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const bk = d.querySelector('#pcBook'); if(bk) bk.onclick = () => { closeCard(); openBook(k); };
+  const ph = d.querySelector('#pcPh'); if(ph) ph.onclick = () => { const b = $('#bigph'); b.innerHTML = `<img src="${esc(p.photo)}" alt="">`; b.onclick = () => b.close(); b.showModal(); };
+  d.querySelectorAll('[data-card]').forEach(b => b.onclick = e => { e.preventDefault(); openCard(b.dataset.card); });
+  d.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(b.dataset.edit));
+}
+
+/* --- strom v2: jeden člověk uprostřed, jeho předci doprava, děti doleva --- */
+function v2Parents(k){
+  const kd = kindOf(k);
+  if(kd === 'kid') return ['2', '3'];
+  if(kd === 'node'){ const n = +k; return genOf(n) < MAX_GEN ? [String(2 * n), String(2 * n + 1)] : [null, null]; }
+  if(kd === 'sib'){ const n = +people[k].sibOf; return n === 1 ? ['2', '3'] : genOf(n) < MAX_GEN ? [String(2 * n), String(2 * n + 1)] : [null, null]; }
+  if(kd === 'child'){ const q = people[k].childOf, s = spousesOf(q)[0] || null; return male(q) ? [q, s] : [s, q]; }
+  return [null, null];
+}
+const v2Focus = () => { const f = ui.v2focus; return f && exists(f) ? f : viewerKey() || 'S'; };
+function vcHTML(k, x, y, w, opt = {}){
+  const p = people[k] || {}, empty = !filled(p), ls = lifeShort(k), est = !year(p.birthDate) && !year(p.deathDate);
+  const pos = x != null ? `style="left:${x}px;top:${y}px;width:${w}px"` : '';
+  if(empty) return `<div class="vc empty" data-edit="${k}" ${pos} title="Doplnit údaje"><div class="r">${esc(label(k))}</div><div class="n" style="font-weight:600">+ doplnit</div></div>`;
+  return `<div class="vc ${male(k) ? 'm' : 'f'} ${opt.dl ? 'dl' : ''}" ${opt.nav ? `data-focus="${k}"` : `data-card="${k}"`} ${pos}>
+    <div class="r">${esc(label(k))}</div><div class="n">${esc(fullName(k) || label(k))}</div>${ls ? `<div class="d ${est ? 'est' : ''}">${esc(ls)}</div>` : ''}
+    ${opt.go ? `<button class="vgo" data-focus="${k}" title="Posunout strom na tuto osobu">›</button>` : ''}</div>`;
+}
+function focusHTML(f, x, y, w){
+  const p = people[f] || {}, fam = familyOf(f), isDir = directSet();
+  const lnk = c => `<span class="lnk" data-focus="${c}">${esc((people[c] || {}).first || fullName(c) || label(c))}${year((people[c] || {}).birthDate) ? ' (' + year(people[c].birthDate) + ')' : ''}</span>`;
+  const life = [p.birthDate || p.birthPlace ? '* ' + [p.birthDate, p.birthPlace].filter(Boolean).join(', ') : '',
+    flagOn(f, 'dead') ? '† ' + ([p.deathDate, p.deathPlace].filter(Boolean).join(', ') || '?') : ''].filter(Boolean).join(' · ') || lifeShort(f);
+  const sps = fam.sp.filter(c => filled(people[c])), sibs = fam.sib.filter(c => filled(people[c]) || isX(c));
+  return `<div class="vc big ${male(f) ? 'm' : 'f'}" ${x != null ? `style="left:${x}px;top:${y}px;width:${w}px"` : ''}>
+    ${photoOK(p.photo) ? `<img class="ph" src="${esc(p.photo)}" alt="">` : ''}
+    <div class="r">${esc(label(f))}</div><div class="n">${esc(fullName(f) || label(f))}</div>
+    ${life ? `<div class="d">${esc(life)}</div>` : ''}
+    ${sps.length ? `<div class="sub"><b>${sps.length > 1 ? 'Manželé' : male(f) ? 'Manželka' : 'Manžel'}</b>${sps.map(lnk).join(', ')}</div>` : ''}
+    ${fam.kids.length ? `<div class="sub"><b>Děti (${fam.kids.length})</b>${fam.kids.map(lnk).join(', ')}</div>` : ''}
+    ${sibs.length ? `<div class="sub"><b>Sourozenci (${sibs.length})</b>${sibs.slice(0, 12).map(lnk).join(', ')}${sibs.length > 12 ? '…' : ''}</div>` : ''}
+    <div class="acts"><button class="vbtn p" data-card="${f}">Karta osoby</button><button class="vbtn" data-edit="${f}">✎ Upravit</button></div></div>`;
+}
+function renderV2(toTop){
+  const box = $('#v2'); if(ui.view !== 'v2') return;
+  buildIndex();
+  const f = v2Focus(), G = [3, 4, 5].includes(+ui.v2gens) ? +ui.v2gens : 4, isDir = directSet();
+  const narrow = (box.clientWidth || window.innerWidth) < 760;
+  const me = viewerKey() || 'S';
+  const bar = `<div class="v2-bar"><span>Uprostřed: <b>${esc(fullName(f) || label(f))}</b></span>
+    ${f !== me ? `<button class="vbtn" data-focus="${me}">⌂ Zpět na mě</button>` : ''}
+    <span class="sp"></span>
+    ${narrow ? '' : `<span>Generace:</span><div class="sg">${[3, 4, 5].map(g => `<button data-gens="${g}" class="${g === G ? 'on' : ''}">${g}</button>`).join('')}</div>`}
+    <button class="vbtn" data-view-go="v1" title="Původní velký strom">Celý strom (v1)</button></div>`;
+  if(narrow){ box.innerHTML = bar + v2Mobile(f, isDir); if(toTop) box.scrollTo(0, 0); return; }
+  const CW = [280, 232, 222, 212, 205], GAP = 50, KW = 196;
+  const kids = familyOf(f).kids;
+  const rowH = G >= 5 ? 60 : G === 4 ? 78 : 120, slots = 2 ** (G - 1);
+  const Hh = Math.max(kids.length * 66 + 20, 520, slots * rowH);
+  const X = [kids.length ? KW + GAP : 0];
+  for(let c = 1; c < G; c++) X[c] = X[c - 1] + CW[c - 1] + GAP;
+  const totalW = X[G - 1] + CW[G - 1] + 10;
+  let cards = '', paths = '', dpaths = '', heads = '';
+  const COLN = ['', 'Rodiče', 'Prarodiče', 'Praprarodiče', 'Prapraprarodiče'];
+  cards += focusHTML(f, X[0], Hh / 2, CW[0]);
+  let lev = [f];
+  for(let dpt = 1; dpt < G; dpt++){
+    const nl = [];
+    heads += `<div class="v2-colh" style="left:${X[dpt]}px">${COLN[dpt]}</div>`;
+    for(let i = 0; i < 2 ** dpt; i++){
+      const ch = lev[i >> 1], k = ch ? v2Parents(ch)[i & 1] : null;
+      nl.push(k);
+      if(!k) continue;
+      const y = (i + 0.5) * Hh / 2 ** dpt, yc = dpt === 1 ? Hh / 2 : ((i >> 1) + 0.5) * Hh / 2 ** (dpt - 1);
+      const xr = X[dpt - 1] + CW[dpt - 1], xm = xr + GAP / 2, seg = `M${xr} ${yc}H${xm}V${y}H${X[dpt]}`;
+      if(isDir(k) && isDir(ch)) dpaths += seg; else paths += seg;
+      const hasUp = v2Parents(k).some(q => q && filled(people[q]));
+      cards += vcHTML(k, X[dpt], y, CW[dpt], { dl: isDir(k), go: hasUp || dpt === G - 1 && filled(people[k]) });
+    }
+    lev = nl;
+  }
+  if(kids.length){
+    heads += `<div class="v2-colh" style="left:0">Děti</div>`;
+    const kh = 66, top = Hh / 2 - (kids.length * kh) / 2 + kh / 2;
+    kids.forEach((c, i) => {
+      const y = top + i * kh, seg = `M${KW} ${y}H${KW + GAP / 2}V${Hh / 2}H${X[0]}`;
+      if(isDir(c) && isDir(f)) dpaths += seg; else paths += seg;
+      cards += vcHTML(c, 0, y, KW, { dl: isDir(c), nav: true });
+    });
+  }
+  box.innerHTML = bar + `<div class="v2-stage" style="width:${totalW}px;height:${Hh}px">
+    <svg width="${totalW}" height="${Hh}"><path d="${paths}"/>${dpaths ? `<path class="dl" d="${dpaths}"/>` : ''}</svg>${heads}${cards}</div>`;
+  if(toTop) box.scrollTo(0, 0);
+}
+function v2Mobile(f, isDir){            // telefon: vždy jedna rodina – prarodiče, rodiče, člověk, děti
+  const [fa, mo] = v2Parents(f), fam = familyOf(f);
+  const gp = [fa, mo].flatMap(q => q ? v2Parents(q) : [null, null]);
+  const nav = k => k ? vcHTML(k, null, null, null, { dl: isDir(k), nav: true }) : '<div></div>';
+  let h = '<div class="v2m">';
+  if(gp.some(Boolean)) h += `<div class="lab">Prarodiče</div><div class="g4">${gp.map(nav).join('')}</div><div class="line"></div>`;
+  if(fa || mo) h += `<div class="lab">Rodiče</div><div class="g2">${nav(fa)}${nav(mo)}</div><div class="line"></div>`;
+  h += focusHTML(f);
+  if(fam.kids.length) h += `<div class="line"></div><div class="lab">Děti</div><div class="g2">${fam.kids.map(nav).join('')}</div>`;
+  const sibs = fam.sib.filter(c => filled(people[c]) || isX(c));
+  if(sibs.length) h += `<div class="lab">Sourozenci</div><div class="g2">${sibs.map(nav).join('')}</div>`;
+  h += '<div class="hint" style="text-align:center;margin-top:10px">Klepnutím na kohokoli se strom posune na něj. Údaje otevře tlačítko „Karta osoby“.</div></div>';
+  return h;
+}
+$('#v2').addEventListener('click', e => {
+  const t = e.target;
+  const fo = t.closest('[data-focus]'), ca = t.closest('[data-card]'), ed = t.closest('[data-edit]'), g = t.closest('[data-gens]'), vg = t.closest('[data-view-go]');
+  if(g){ ui.v2gens = +g.dataset.gens; saveUI(); renderV2(); return; }
+  if(vg){ setView(vg.dataset.viewGo); return; }
+  if(fo && (!ca || ca.contains(fo))){ ui.v2focus = fo.dataset.focus; saveUI(); renderV2(true); return; }
+  if(ca){ openCard(ca.dataset.card); return; }
+  if(ed){ openPerson(ed.dataset.edit); }
+});
+
+/* --- vějíř předků --- */
+const FAN_BR = ['#6f8db3', '#8aa36a', '#c4796a', '#b07a1e'];
+function renderFan(){
+  const box = $('#fan'); if(ui.view !== 'fan') return;
+  buildIndex();
+  const G = [6, 8, 10].includes(+ui.fanGens) ? +ui.fanGens : 8;
+  const R0 = 66, RW = G <= 6 ? 66 : G <= 8 ? 52 : 42, R = R0 + G * RW;
+  const pol = (r, a) => [(r * Math.cos(a)).toFixed(1), (r * Math.sin(a)).toFixed(1)];
+  let svg = '', stats = '';
+  for(let g = 1; g <= G; g++){
+    const n = 2 ** g, r1 = R0 + (g - 1) * RW, r2 = r1 + RW; let known = 0;
+    for(let i = 0; i < n; i++){
+      const k = String(n + i), p = people[k], ok = filled(p);
+      const a = -Math.PI + Math.PI * i / n, b = -Math.PI + Math.PI * (i + 1) / n;
+      if(ok) known++;
+      const [x1, y1] = pol(r1, a), [x2, y2] = pol(r2, a), [x3, y3] = pol(r2, b), [x4, y4] = pol(r1, b);
+      svg += `<path d="M${x1},${y1}L${x2},${y2}A${r2},${r2} 0 0 1 ${x3},${y3}L${x4},${y4}A${r1},${r1} 0 0 0 ${x1},${y1}Z" fill="${ok ? FAN_BR[Math.floor(i * 4 / n)] : '#ece3d2'}" fill-opacity="${ok ? Math.max(.45, 1 - (g - 1) * .07) : 1}" data-k="${k}"/>`;
+      if(!ok) continue;
+      const mid = (a + b) / 2, rm = (r1 + r2) / 2, [tx, ty] = pol(rm, mid), arc = rm * (b - a);
+      const first = (p.first || '').trim(), last = (p.last || '').trim();
+      let lines, fs, rot;
+      if(g <= 2){ lines = [first || '?', last].filter(Boolean); fs = 13; rot = mid * 180 / Math.PI + 90; }
+      else {
+        lines = g <= 4 ? [first.split(' ')[0] || '?', last].filter(Boolean) : [`${first.split(' ')[0]} ${last}`.trim()];
+        fs = Math.min(12, (arc - 2) / lines.length - 1);
+        if(fs < 5.5 && lines.length > 1){ lines = [`${first.split(' ')[0]} ${last}`.trim()]; fs = Math.min(12, arc - 3); }
+        rot = mid * 180 / Math.PI + (Math.cos(mid) < 0 ? 180 : 0);
+      }
+      if(fs < 5.5) continue;
+      const maxc = Math.floor((g <= 2 ? arc : RW - 8) / (fs * .55));
+      lines = lines.map(t => t.length > maxc ? t.slice(0, Math.max(1, maxc - 1)) + '…' : t);
+      svg += `<text transform="translate(${tx},${ty}) rotate(${rot.toFixed(1)})" text-anchor="middle" font-size="${fs.toFixed(1)}" fill="#fff" font-weight="600" font-family="Source Sans 3,sans-serif" pointer-events="none">`
+        + lines.map((t, j) => `<tspan x="0" dy="${j ? fs + 1 : lines.length > 1 ? (-fs / 2 + fs * .35).toFixed(1) : (fs * .35).toFixed(1)}">${esc(t)}</tspan>`).join('') + '</text>';
+    }
+    stats += `<span>${esc(genName(g))}</span><b>${known} / ${n}</b><div class="fan-bar"><b style="width:${known / n * 100}%"></b></div>`;
+  }
+  const kn = [people.S?.first || 'Filip', people.D?.first || 'Natálie'];
+  svg += `<circle r="${R0 - 6}" fill="#7a4e2d"/><text text-anchor="middle" fill="#fff" font-family="Lora,serif" font-weight="700" font-size="16" y="-16">${esc(kn[0])}</text>
+    <text text-anchor="middle" fill="#f0dcc0" font-family="Source Sans 3,sans-serif" font-size="12" y="0">a ${esc(kn[1])}</text>`;
+  const leg = ['4', '5', '6', '7'].map((k, i) => `<div class="fan-leg"><i style="background:${FAN_BR[i]}"></i>${esc(cap(label(k)))}${fullName(k) ? ' – ' + esc(fullName(k)) : ''}</div>`).join('');
+  box.innerHTML = `<div class="fan-wrap">
+    <div class="box" style="padding:14px"><svg id="fanSvg" viewBox="${-R - 6} ${-R - 6} ${2 * R + 12} ${R + 18}">${svg}</svg></div>
+    <div style="display:grid;gap:14px">
+      <div class="box pc-sec"><h3>Vějíř předků</h3>
+        <div class="hint" style="font-size:14px;margin-bottom:8px">Každý dílek je jeden předek – uprostřed rodiče, na okraji nejstarší generace. Hned je vidět, kde jsou díry. Klepnutím otevřete kartu osoby, u prázdného dílku doplníte údaje.</div>
+        ${leg}<div class="fan-leg"><i style="background:#ece3d2;border:1px dashed var(--line)"></i>zatím neznámý</div>
+        <div style="margin-top:10px">Generací: <div class="sg">${[6, 8, 10].map(g => `<button data-fg="${g}" class="${g === G ? 'on' : ''}">${g}</button>`).join('')}</div></div></div>
+      <div class="box pc-sec" id="fanInfo" style="min-height:96px"><span class="hint" style="font-size:14px">Najeďte myší na dílek vějíře…</span></div>
+      <div class="box pc-sec"><h3>Jak jsme daleko</h3><div class="fan-st">${stats}</div></div>
+    </div></div>`;
+}
+$('#fan').addEventListener('click', e => {
+  const g = e.target.closest('[data-fg]'); if(g){ ui.fanGens = +g.dataset.fg; saveUI(); renderFan(); return; }
+  const s = e.target.closest('path[data-k]'); if(!s) return;
+  const k = s.dataset.k; if(filled(people[k])) openCard(k); else openPerson(k);
+});
+$('#fan').addEventListener('mouseover', e => {
+  const s = e.target.closest('path[data-k]'), box = $('#fanInfo'); if(!s || !box) return;
+  const k = s.dataset.k, p = people[k], ch = String(+k >> 1);
+  box.innerHTML = filled(p)
+    ? `<div style="font:700 18px var(--serif)">${esc(fullName(k))}</div><div class="hint" style="font-size:14px">${esc(cap(label(k)))}${lifeShort(k) ? ' · ' + esc(lifeShort(k)) : ''}${p.birthPlace ? '<br>' + esc(p.birthPlace) : ''}</div>`
+    : `<div style="font:700 16px var(--serif);color:var(--muted)">Zatím neznámý předek</div><div class="hint" style="font-size:14px">${esc(cap(label(k)))}${+ch >= 2 && fullName(ch) ? `<br>${male(k) ? 'otec' : 'matka'}: ${esc(fullName(ch))}` : ''}<br>Klepnutím doplníte údaje.</div>`;
+});
+
+/* --- seznam lidí --- */
+function renderList(){
+  const box = $('#list'); if(ui.view !== 'list') return;
+  if(!box.dataset.init){
+    box.dataset.init = '1';
+    box.innerHTML = `<div class="lst"><div class="lst-bar"><input type="search" id="lq" placeholder="Hledat v seznamu – jméno, obec, rok, povolání…" autocomplete="off">
+      <span class="hint" style="font-size:14px">Řadit:</span><div class="sg" id="lsort"><button data-s="last">příjmení</button><button data-s="birth">roku narození</button><button data-s="gen">generace</button></div>
+      <span class="hint" id="lcnt" style="font-size:14px"></span></div>
+      <div class="box" style="overflow:hidden"><table class="lt"><thead><tr><th>Jméno</th><th>Kdo to je</th><th>Narození</th><th class="hm">Úmrtí</th><th class="hm">Bydliště / povolání</th></tr></thead><tbody id="lbody"></tbody></table></div></div>`;
+    box.querySelector('#lq').oninput = fillList;
+    box.querySelector('#lsort').onclick = e => { const b = e.target.closest('[data-s]'); if(b){ ui.listSort = b.dataset.s; saveUI(); fillList(); } };
+    box.querySelector('#lbody').onclick = e => { const r = e.target.closest('[data-card]'); if(r) openCard(r.dataset.card); };
+  }
+  fillList();
+}
+function fillList(){
+  buildIndex();
+  const words = norm($('#lq').value).split(/\s+/).filter(Boolean), sort = ['last', 'birth', 'gen'].includes(ui.listSort) ? ui.listSort : 'last';
+  $('#lsort').querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === sort));
+  const genK = k => { const a = isNode(k) ? +k : pos(k)?.n; return a ? genOf(a) : 50; };
+  let ks = allPeople().filter(k => filled(people[k]));
+  if(words.length) ks = ks.filter(k => { const p = people[k];
+    const hay = norm([p.first, p.last, p.maiden, p.nick, p.birthDate, p.birthPlace, p.residence, p.deathDate, p.deathPlace, p.job, label(k)].join(' '));
+    return words.every(w => hay.includes(w)); });
+  const by = k => +year(people[k].birthDate) || estBirth(k) || 9999;
+  ks.sort(sort === 'birth' ? (a, b) => by(a) - by(b) : sort === 'gen' ? (a, b) => genK(b) - genK(a) || by(a) - by(b)
+    : (a, b) => norm(people[a].last || '~').localeCompare(norm(people[b].last || '~')) || norm(people[a].first).localeCompare(norm(people[b].first)) || by(a) - by(b));
+  $('#lcnt').textContent = `${ks.length} ${ks.length === 1 ? 'člověk' : ks.length < 5 ? 'lidé' : 'lidí'}`;
+  $('#lbody').innerHTML = ks.map(k => { const p = people[k], dead = flagOn(k, 'dead');
+    return `<tr data-card="${k}" class="${male(k) ? 'm' : 'f'}"><td><b>${esc(fullName(k) || '(bez jména)')}</b>${p.maiden ? ` <small>roz. ${esc(p.maiden)}</small>` : ''}</td>
+      <td><small>${esc(cap(label(k)))}</small></td>
+      <td>${esc(p.birthDate || (estBirth(k) != null ? 'cca ' + r10(estBirth(k)) : ''))}${p.birthPlace ? `<br><small>${esc(p.birthPlace)}</small>` : ''}</td>
+      <td class="hm">${dead ? esc(p.deathDate || '†') : ''}${dead && p.deathPlace ? `<br><small>${esc(p.deathPlace)}</small>` : ''}</td>
+      <td class="hm"><small>${esc([p.residence, p.job].filter(Boolean).join(' · ').slice(0, 90))}</small></td></tr>`; }).join('')
+    || '<tr><td colspan="5" class="hint">Nic nenalezeno.</td></tr>';
+}
+
 /* ===== start ===== */
-window.addEventListener('resize', () => { if(PRINT) return; clearTimeout(window._rt); window._rt = setTimeout(fit, 200); });
+window.addEventListener('resize', () => { if(PRINT) return; clearTimeout(window._rt); window._rt = setTimeout(() => ui.view === 'v1' ? fit() : renderView(), 200); });
 updateMe();
-render();
+setView(ui.view);
 if(!me()) showProfiles(true);
 startRealtime();
 pull();
