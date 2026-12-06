@@ -353,6 +353,17 @@
     background:#f6f0e4;border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted)}
   .v2-bar b{color:var(--ink)}
   .v2-bar .sp{flex:1}
+  .v2who{border:1px solid var(--rule);background:#fffdf8;border-radius:999px;padding:6px 14px;font:inherit;color:var(--muted);cursor:pointer}
+  .v2who:hover{border-color:var(--accent,#7a4e2d)}
+  .v2pick{position:absolute;top:calc(100% + 6px);left:12px;z-index:4;width:min(420px,calc(100vw - 32px));background:#fffdf8;border:1px solid var(--rule);
+    border-radius:14px;box-shadow:0 12px 32px rgba(60,40,20,.18);padding:10px;max-height:min(70vh,560px);display:flex;flex-direction:column}
+  .v2pick input{width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--rule);border-radius:10px;font:inherit}
+  .v2p-l{overflow:auto;flex:1}
+  .v2p-h{font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:10px 6px 4px}
+  .v2p-r{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:6px 10px;border-radius:8px;cursor:pointer;border-left:3px solid transparent;font:inherit}
+  .v2p-r.m{border-left-color:#6f8db3}.v2p-r.f{border-left-color:#c4796a}
+  .v2p-r:hover,.v2p-r.on{background:#f3eadb}
+  .v2p-r b{color:var(--ink);font-size:14px}.v2p-r span{font-size:12px;color:var(--muted)}
   .v2-stage{position:relative;margin:34px 24px 40px}
   .v2-stage svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
   .v2-stage path{fill:none;stroke:var(--line);stroke-width:1.6}
@@ -2693,6 +2704,22 @@ function focusHTML(f, x, y, w){
     ${sibs.length ? `<div class="sub"><b>Sourozenci (${sibs.length})</b>${sibs.slice(0, 12).map(lnk).join(', ')}${sibs.length > 12 ? '…' : ''}</div>` : ''}
     <div class="acts"><button class="vbtn p" data-card="${f}">Karta osoby</button><button class="vbtn" data-edit="${f}">✎ Upravit</button></div></div>`;
 }
+let v2PickOpen = false, v2PickQ = '';
+function v2PickHTML(f){                 // výběr osoby doprostřed stromu: všichni lidé, od nejmladší generace, s hledáním
+  if(!v2PickOpen) return '';
+  const ks = allPeople().filter(k => filled(people[k]))
+    .sort((a, b) => genLevel(a) - genLevel(b) || pname(a).localeCompare(pname(b), 'cs'));
+  let last = null, rows = '';
+  for(const k of ks){
+    const g = genLevel(k);
+    if(g !== last){ rows += `<div class="v2p-h">${esc(g >= 0 ? genName(g) : g === -1 ? 'Děti' : 'Vnoučata a mladší')}</div>`; last = g; }
+    const ls = lifeShort(k), q = norm([pname(k), label(k), ls].join(' '));
+    rows += `<button class="v2p-r ${k === f ? 'on' : ''} ${male(k) ? 'm' : 'f'}" data-focus="${k}" data-q="${esc(q)}"><b>${esc(pname(k))}</b><span>${esc(label(k))}${ls ? ' · ' + esc(ls) : ''}</span></button>`;
+  }
+  return `<div class="v2pick"><input type="search" id="v2pq" placeholder="Hledat – jméno, rok, kdo to je…" autocomplete="off">
+    <div class="hint" style="margin:6px 2px">Vyberte, kdo bude uprostřed. Strom pak ukáže jen jeho přímou linii – rodiče, prarodiče a dál.</div>
+    <div class="v2p-l">${rows}</div></div>`;
+}
 function renderV2(toTop){
   const box = $('#v2'); if(ui.view !== 'v2') return;
   buildIndex();
@@ -2701,13 +2728,13 @@ function renderV2(toTop){
   const Z = Math.max(.4, Math.min(1.3, +ui.v2zoom || 1));
   const narrow = (box.clientWidth || window.innerWidth) < 760;
   const me = viewerKey() || 'S';
-  const bar = `<div class="v2-bar"><span>Uprostřed: <b>${esc(fullName(f) || label(f))}</b></span>
+  const bar = `<div class="v2-bar"><button class="v2who" data-pick title="Vybrat, kdo bude uprostřed – ukáže se jeho přímá linie předků">Uprostřed: <b>${esc(fullName(f) || label(f))}</b> ▾</button>
     ${f !== me ? `<button class="vbtn" data-focus="${me}">⌂ Zpět na mě</button>` : ''}
     <span class="sp"></span>
     ${narrow ? '' : `<span>Generace:</span><div class="sg">${[3, 4, 5, 0].map(g => `<button data-gens="${g}" class="${g === G ? 'on' : ''}" title="${g ? g + ' generace' : 'všechny známé generace'}">${g || '∞ vše'}</button>`).join('')}</div>
       <div class="sg"><button data-zoom="-1" title="Zmenšit">−</button><button data-zoom="0" title="Původní velikost">${Math.round(Z * 100)} %</button><button data-zoom="1" title="Zvětšit">+</button></div>`}
-    <button class="vbtn" data-view-go="v1" title="Původní velký strom">Strom v1</button></div>`;
-  if(narrow){ box.innerHTML = bar + v2Mobile(f, isDir); if(toTop) box.scrollTo(0, 0); return; }
+    ${v2PickHTML(f)}</div>`;
+  if(narrow){ box.innerHTML = bar + v2Mobile(f, isDir); if(toTop) box.scrollTo(0, 0); v2PickWire(); return; }
   // Rozvržení: každý zobrazený předek dostane vlastní řádek jen tehdy, když nad ním už nikdo není (list stromu);
   // ostatní jsou uprostřed mezi svými rodiči. Prázdné větve se nevykreslují, takže strom je hutný a čitelný.
   const maxD = G ? G - 1 : MAX_GEN, PITCH = 74, PHP = 46;
@@ -2768,8 +2795,23 @@ function renderV2(toTop){
   }
   box.innerHTML = bar + `<div class="v2-stage" style="width:${totalW}px;height:${Hh}px;zoom:${Z}">
     <svg width="${totalW}" height="${Hh}"><path d="${paths}"/>${dpaths ? `<path class="dl" d="${dpaths}"/>` : ''}</svg>${heads}${cards}</div>`;
-  if(toTop) box.scrollTo(0, 0);
+  if(toTop) box.scrollTo(0, Math.max(0, (root.y + 40) * Z - box.clientHeight / 2));   // osoba uprostřed bude vidět
+  v2PickWire();
 }
+function v2PickWire(){
+  const q = $('#v2pq'); if(!q) return;
+  q.value = v2PickQ; q.focus();
+  q.oninput = () => { v2PickQ = q.value; const v = norm(q.value.trim());
+    document.querySelectorAll('.v2p-r').forEach(r => r.hidden = !!v && !r.dataset.q.includes(v));
+    document.querySelectorAll('.v2p-h').forEach(h => { let n = h.nextElementSibling, any = false;
+      while(n && !n.classList.contains('v2p-h')){ if(!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }); };
+  if(v2PickQ) q.oninput();
+  q.onkeydown = e => { if(e.key === 'Escape'){ v2PickOpen = false; renderV2(); }
+    if(e.key === 'Enter'){ const r = [...document.querySelectorAll('.v2p-r')].find(r => !r.hidden); if(r) r.click(); } };
+}
+document.addEventListener('click', e => {      // klik mimo výběr ho zavře
+  if(v2PickOpen && !e.target.closest('.v2pick') && !e.target.closest('[data-pick]')){ v2PickOpen = false; renderV2(); }
+});
 function v2Mobile(f, isDir){            // telefon: vždy jedna rodina – prarodiče, rodiče, člověk, děti
   const [fa, mo] = v2Parents(f), fam = familyOf(f);
   const gp = [fa, mo].flatMap(q => q ? v2Parents(q) : [null, null]);
@@ -2787,6 +2829,9 @@ function v2Mobile(f, isDir){            // telefon: vždy jedna rodina – praro
 $('#v2').addEventListener('click', e => {
   const t = e.target;
   const fo = t.closest('[data-focus]'), ca = t.closest('[data-card]'), ed = t.closest('[data-edit]'), g = t.closest('[data-gens]'), vg = t.closest('[data-view-go]');
+  if(t.closest('[data-pick]')){ v2PickOpen = !v2PickOpen; v2PickQ = ''; renderV2(); return; }
+  if(t.closest('.v2pick') && !fo) return;
+  if(fo) v2PickOpen = false;
   if(g){ ui.v2gens = +g.dataset.gens; saveUI(); renderV2(); return; }
   const zb = t.closest('[data-zoom]');
   if(zb){ const z = +zb.dataset.zoom; ui.v2zoom = z ? Math.max(.4, Math.min(1.3, (+ui.v2zoom || 1) + z * .1)) : 1; saveUI(); renderV2(); return; }
