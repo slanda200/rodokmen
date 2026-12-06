@@ -350,7 +350,7 @@
 
   /* ===== strom v2 (zaměřený na jednoho člověka) ===== */
   .v2-bar{position:sticky;top:0;left:0;z-index:3;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;
-    background:rgba(246,240,228,.96);border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted)}
+    background:#f6f0e4;border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted)}
   .v2-bar b{color:var(--ink)}
   .v2-bar .sp{flex:1}
   .v2-stage{position:relative;margin:34px 24px 40px}
@@ -362,6 +362,7 @@
     padding:7px 32px 7px 11px;cursor:pointer;box-shadow:0 1px 2px rgba(58,46,36,.06),0 4px 14px rgba(58,46,36,.07);min-width:0}
   .vc.f{border-left-color:var(--female-b)}
   .vc.dl{box-shadow:0 0 0 2px var(--accent),0 4px 14px rgba(58,46,36,.1)}
+  .vc.ph{padding:6px 9px} .vc.ph .r{font-size:11px}
   .vc.empty{border-style:dashed;border-left-width:1px;background:transparent;box-shadow:none;color:var(--muted);text-align:center;padding-right:11px}
   .vc .r{font:700 10.5px var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .vc .n{font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -409,6 +410,10 @@
   .lt td:first-child{border-left:4px solid transparent}
   .lt tr.m td:first-child{border-left-color:var(--male-b)} .lt tr.f td:first-child{border-left-color:var(--female-b)}
   .lt small{color:var(--muted)}
+  .lt th[data-s]{cursor:pointer;user-select:none;white-space:nowrap}
+  .lt th[data-s]:hover,.lt th.on{color:var(--accent)}
+  .lt tr.lsep td{background:var(--bg);font:700 12px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);padding:14px 14px 6px;border-left:0}
+  .lsel{height:46px;border-radius:8px;border:1px solid var(--line);background:#fff;font:15px var(--sans);color:var(--ink);padding:0 10px;max-width:100%}
   @media (max-width:700px){ .lt .hm{display:none} .lst{padding:10px} }
 
   @media print{
@@ -2049,7 +2054,13 @@ function placeList(){
 }
 async function openMap(){
   buildIndex();
-  const P = placeList(), keys = Object.keys(P);
+  const P0 = placeList(), P = {};          // „Křešín č. 28“ a „Křešín“ = jedno místo na mapě
+  for(const k in P0) for(const part of placeParts(P0[k].name)){
+    const qk = norm(geoQuery(part)); if(!qk) continue;
+    const g = P[qk] || (P[qk] = { name: geoQuery(part), all: [], items: [] });
+    g.all.push(part); g.items.push(...P0[k].items);
+  }
+  const keys = Object.keys(P);
   const d = openPanel('Mapa míst', keys.length ? `<div class="hint" id="mapSt">Načítám mapu…</div><div id="map"></div>
       <div class="hint" style="margin-top:8px;font-size:13px">Místa se na mapě hledají podle názvu přes OpenStreetMap. Když je bod špatně, upřesněte místo u osoby (např. „Lhota, okres Kolín“).</div>`
     : '<div class="hint">Zatím nejsou vyplněná žádná místa (narození, sňatku, úmrtí, bydliště…).</div>', 'wide');
@@ -2057,38 +2068,82 @@ async function openMap(){
   try{ await loadLeaflet(); }catch(e){ $('#mapSt').textContent = 'Mapu se nepodařilo načíst – je připojení k internetu?'; return; }
   const map = L.map('map', { scrollWheelZoom: true }).setView([49.8, 15.5], 7);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(map);
-  const pts = [], missing = [], run = ++geoRun;
-  const addMarker = (key, ll) => {
-    const pl = P[key];
-    const html = `<b>${esc(pl.name)}</b><br>` + pl.items.map(i => `<a href="#" data-go="${i.k}">${esc(pname(i.k))}</a> <small>(${i.what})</small>`).join('<br>');
-    L.circleMarker(ll, { radius: 7 + Math.min(8, pl.items.length), color: '#7a4e2d', fillColor: '#c4796a', fillOpacity: .8, weight: 2 }).addTo(map).bindPopup(html);
-    pts.push(ll);
-  };
+  const run = ++geoRun;
   $('#map').addEventListener('click', e => {
     const a = e.target.closest('[data-go]'); if(!a) return;
     e.preventDefault(); d.close(); goTo(a.dataset.go); openCard(a.dataset.go);
   });
   setTimeout(() => map.invalidateSize(), 50);
+  // 1) pro každé místo stáhnout až 10 kandidátů (obcí stejného jména je v Česku často víc)
   let done = 0;
-  const status = () => { const st = $('#mapSt'); if(st) st.textContent = done < keys.length ? `Hledám místa na mapě… ${done} z ${keys.length}`
-    : `Na mapě: ${pts.length} míst${missing.length ? ` · nenalezeno: ${missing.join(', ')}` : ''}`; };
+  const st = t => { const el = $('#mapSt'); if(el) el.innerHTML = t; };
   for(const key of keys){
     if(run !== geoRun || !d.open) return;
-    let ll = geoCache[key];
-    if(ll === undefined){
-      try{
-        const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=cs&q=' + encodeURIComponent(P[key].name));
-        const j = await r.json();
-        ll = geoCache[key] = j[0] ? [+j[0].lat, +j[0].lon] : 0;
-        try{ localStorage.setItem(GEO_LS, JSON.stringify(geoCache)); }catch(e){}
-      }catch(e){ ll = 0; }
-      await new Promise(r => setTimeout(r, 1100));     // OpenStreetMap povoluje max. 1 dotaz za vteřinu
+    if(geoCache2[key] === undefined){
+      geoCache2[key] = await geoCands(P[key].all.find(n => districtHint(n)) || P[key].all[0]);
+      try{ localStorage.setItem(GEO2_LS, JSON.stringify(geoCache2)); }catch(e){}
     }
-    if(ll){ addMarker(key, ll); if(pts.length === 1) map.setView(ll, 9); else map.fitBounds(pts, { padding: [30, 30], maxZoom: 11 }); }
-    else missing.push(P[key].name);
-    done++; status();
+    done++; st(`Hledám místa na mapě… ${done} z ${keys.length}`);
   }
-  status();
+  // 2) „domov“ rodiny = medián míst, která mají jen jednoho kandidáta (jsou jednoznačná); jinak medián prvních kandidátů
+  const sure = keys.map(k => geoCache2[k]).filter(c => c && c.length === 1).map(c => c[0]);
+  const base = sure.length >= 3 ? sure : keys.map(k => geoCache2[k]).filter(c => c && c.length).map(c => c[0]);
+  const med = a => { const v = [...a].sort((x, y) => x - y); return v[v.length >> 1]; };
+  const home = base.length ? [med(base.map(c => c[0])), med(base.map(c => c[1]))] : [49.9, 14.0];
+  const km = (a, b) => { const r = Math.PI / 180, x = (b[1] - a[1]) * r * Math.cos((a[0] + b[0]) * r / 2), y = (b[0] - a[0]) * r; return Math.round(6371 * Math.hypot(x, y)); };
+  // 3) u každého místa vybrat kandidáta nejblíž domovu; kdo je daleko, toho označit k ověření
+  const pts = [], missing = [], far = [];
+  for(const key of keys){
+    const c = geoCache2[key], pl = P[key];
+    if(!c || !c.length){ missing.push(pl.name); continue; }
+    const hint = pl.all.map(districtHint).find(Boolean) || '';
+    let best = c[0], bd = 1e9;
+    for(const x of c){ const dd = km(home, x) - (hint && norm(x[2]).includes(hint) ? 1000 : 0); if(dd < bd){ bd = dd; best = x; } }
+    const sure2 = hint && norm(best[2]).includes(hint);      // okres zadal člověk a sedí → nevarovat
+    const dist = km(home, best), warn = dist > 60 && !sure2, other = c.length > 1;
+    if(warn) far.push(`${pl.name} (${dist} km)`);
+    const vars = [...new Set(pl.all)];
+    const html = `<b>${esc(pl.name)}</b>${vars.length > 1 || vars[0] !== pl.name ? `<br><small>${esc(vars.slice(0, 6).join(' · '))}${vars.length > 6 ? ' …' : ''}</small>` : ''}${warn ? `<br><span style="color:#a0521a">⚠ ${dist} km od ostatních míst rodiny – je to správná obec?</span>` : ''}
+      <br><small>${esc(best[2] || '')}</small>${other ? `<br><small>Obcí tohoto jména je víc (${c.length}) – vybrána nejbližší ostatním místům.</small>` : ''}<br>`
+      + pl.items.map(i => `<a href="#" data-go="${i.k}">${esc(pname(i.k))}</a> <small>(${i.what})</small>`).join('<br>');
+    L.circleMarker([best[0], best[1]], { radius: 7 + Math.min(8, pl.items.length), color: warn ? '#b0563f' : '#7a4e2d',
+      fillColor: warn ? '#f0b44a' : '#c4796a', fillOpacity: .85, weight: warn ? 3 : 2, dashArray: warn ? '4 3' : null }).addTo(map).bindPopup(html);
+    pts.push([best[0], best[1]]);
+  }
+  if(pts.length === 1) map.setView(pts[0], 9); else if(pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 11 });
+  st(`Na mapě: ${pts.length} míst${far.length ? `<br><b style="color:#a0521a">⚠ K ověření – daleko od ostatních (oranžové body):</b> ${esc(far.join(', '))}. Pokud jde o jinou obec stejného jména, upřesněte místo u osoby (např. „Křešín, okres Beroun“).` : ''}${missing.length ? `<br>Nenalezeno: ${esc(missing.join(', '))}` : ''}`);
+}
+const GEO2_LS = 'rodokmen-geo2';
+let geoCache2 = load(GEO2_LS) || {};
+function districtHint(name){         // „…, okres Hořovice“ → „horovice“
+  const m = String(name).match(/okres\s+([^,()]+)/i); return m ? norm(m[1].trim()) : '';
+}
+function placeParts(name){            // „Lazsko; 1946 Sedlec č. 13; potom Rpety“ → tři místa; kremace a poznámky pryč
+  return String(name).split(/;|\s\/\s|,\s*(?:pak|potom|později)\s/i)
+    .map(x => x.replace(/^\s*(?:pak|potom|později|v roce\s+\d{4}|\d{4})\s+/i, '').trim())
+    .filter(x => x && !/zpopel|kremat|^\d|^\(/i.test(x));
+}
+function geoQuery(name){             // „Křešín č. 28, okres Hořovice“ → „Křešín“ (čísla domů a závorky hledání matou)
+  let q = String(name).replace(/\([^)]*\)/g, ' ').replace(/(^|[\s,])(č\.\s*p\.|čp\.|č\.)\s*\d+[a-z]?(\/\d+)?/gi, ' ').replace(/,?\s*okres\s+[^,]+/gi, ' ');
+  q = q.split(',')[0].replace(/\s+\d+\s*$/, '').replace(/\s+/g, ' ').trim();
+  return q || String(name);
+}
+async function geoCands(name){
+  const ask = async q => {
+    try{
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=10&countrycodes=cz&accept-language=cs&q=' + encodeURIComponent(q));
+      const j = await r.json();
+      return j.filter(x => !/^(highway|building|shop|amenity|railway)$/.test(x.class))
+        .map(x => [+(+x.lat).toFixed(4), +(+x.lon).toFixed(4), String(x.display_name || '').split(',').slice(0, 4).join(',')]);
+    }catch(e){ return null; }
+    finally{ await new Promise(r => setTimeout(r, 1100)); }        // OpenStreetMap povoluje max. 1 dotaz za vteřinu
+  };
+  let c = await ask(geoQuery(name));
+  if(c && !c.length && / u /.test(geoQuery(name))) c = await ask(geoQuery(name).replace(/ u .*/, ''));   // „Svatá Hora u Příbrami“
+  if(c && !c.length && geoQuery(name) !== name) c = await ask(name);
+  if(c && !c.length){ const r = await (async () => { try{ const x = await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=3&accept-language=cs&q=' + encodeURIComponent(geoQuery(name))); await new Promise(r => setTimeout(r, 1100)); return await x.json(); }catch(e){ return []; } })();
+    c = r.map(x => [+(+x.lat).toFixed(4), +(+x.lon).toFixed(4), String(x.display_name || '').split(',').slice(0, 4).join(',')]); }
+  return c || [];
 }
 
 /* --- 6. kontrola údajů --- */
@@ -2618,7 +2673,7 @@ const v2Focus = () => { const f = ui.v2focus; return f && exists(f) ? f : viewer
 function vcHTML(k, x, y, w, opt = {}){
   const p = people[k] || {}, empty = !filled(p), ls = lifeShort(k), est = !year(p.birthDate) && !year(p.deathDate);
   const pos = x != null ? `style="left:${x}px;top:${y}px;width:${w}px"` : '';
-  if(empty) return `<div class="vc empty" data-edit="${k}" ${pos} title="Doplnit údaje"><div class="r">${esc(label(k))}</div><div class="n" style="font-weight:600">+ doplnit</div></div>`;
+  if(empty) return `<div class="vc empty ${opt.ph ? 'ph' : ''}" data-edit="${k}" ${pos} title="Doplnit údaje"><div class="r">${opt.ph ? '+ ' : ''}${esc(label(k))}</div>${opt.ph ? '' : '<div class="n" style="font-weight:600">+ doplnit</div>'}</div>`;
   return `<div class="vc ${male(k) ? 'm' : 'f'} ${opt.dl ? 'dl' : ''}" ${opt.nav ? `data-focus="${k}"` : `data-card="${k}"`} ${pos}>
     <div class="r">${esc(label(k))}</div><div class="n">${esc(fullName(k) || label(k))}</div>${ls ? `<div class="d ${est ? 'est' : ''}">${esc(ls)}</div>` : ''}
     ${opt.go ? `<button class="vgo" data-focus="${k}" title="Posunout strom na tuto osobu">›</button>` : ''}</div>`;
@@ -2641,51 +2696,77 @@ function focusHTML(f, x, y, w){
 function renderV2(toTop){
   const box = $('#v2'); if(ui.view !== 'v2') return;
   buildIndex();
-  const f = v2Focus(), G = [3, 4, 5].includes(+ui.v2gens) ? +ui.v2gens : 4, isDir = directSet();
+  const f = v2Focus(), isDir = directSet();
+  const G = [3, 4, 5].includes(+ui.v2gens) ? +ui.v2gens : 0;          // 0 = všechny známé generace
+  const Z = Math.max(.4, Math.min(1.3, +ui.v2zoom || 1));
   const narrow = (box.clientWidth || window.innerWidth) < 760;
   const me = viewerKey() || 'S';
   const bar = `<div class="v2-bar"><span>Uprostřed: <b>${esc(fullName(f) || label(f))}</b></span>
     ${f !== me ? `<button class="vbtn" data-focus="${me}">⌂ Zpět na mě</button>` : ''}
     <span class="sp"></span>
-    ${narrow ? '' : `<span>Generace:</span><div class="sg">${[3, 4, 5].map(g => `<button data-gens="${g}" class="${g === G ? 'on' : ''}">${g}</button>`).join('')}</div>`}
-    <button class="vbtn" data-view-go="v1" title="Původní velký strom">Celý strom (v1)</button></div>`;
+    ${narrow ? '' : `<span>Generace:</span><div class="sg">${[3, 4, 5, 0].map(g => `<button data-gens="${g}" class="${g === G ? 'on' : ''}" title="${g ? g + ' generace' : 'všechny známé generace'}">${g || '∞ vše'}</button>`).join('')}</div>
+      <div class="sg"><button data-zoom="-1" title="Zmenšit">−</button><button data-zoom="0" title="Původní velikost">${Math.round(Z * 100)} %</button><button data-zoom="1" title="Zvětšit">+</button></div>`}
+    <button class="vbtn" data-view-go="v1" title="Původní velký strom">Strom v1</button></div>`;
   if(narrow){ box.innerHTML = bar + v2Mobile(f, isDir); if(toTop) box.scrollTo(0, 0); return; }
-  const CW = [280, 232, 222, 212, 205], GAP = 50, KW = 196;
-  const kids = familyOf(f).kids;
-  const rowH = G >= 5 ? 60 : G === 4 ? 78 : 120, slots = 2 ** (G - 1);
-  const Hh = Math.max(kids.length * 66 + 20, 520, slots * rowH);
-  const X = [kids.length ? KW + GAP : 0];
-  for(let c = 1; c < G; c++) X[c] = X[c - 1] + CW[c - 1] + GAP;
-  const totalW = X[G - 1] + CW[G - 1] + 10;
-  let cards = '', paths = '', dpaths = '', heads = '';
-  const COLN = ['', 'Rodiče', 'Prarodiče', 'Praprarodiče', 'Prapraprarodiče'];
-  cards += focusHTML(f, X[0], Hh / 2, CW[0]);
-  let lev = [f];
-  for(let dpt = 1; dpt < G; dpt++){
-    const nl = [];
-    heads += `<div class="v2-colh" style="left:${X[dpt]}px">${COLN[dpt]}</div>`;
-    for(let i = 0; i < 2 ** dpt; i++){
-      const ch = lev[i >> 1], k = ch ? v2Parents(ch)[i & 1] : null;
-      nl.push(k);
-      if(!k) continue;
-      const y = (i + 0.5) * Hh / 2 ** dpt, yc = dpt === 1 ? Hh / 2 : ((i >> 1) + 0.5) * Hh / 2 ** (dpt - 1);
-      const xr = X[dpt - 1] + CW[dpt - 1], xm = xr + GAP / 2, seg = `M${xr} ${yc}H${xm}V${y}H${X[dpt]}`;
-      if(isDir(k) && isDir(ch)) dpaths += seg; else paths += seg;
-      const hasUp = v2Parents(k).some(q => q && filled(people[q]));
-      cards += vcHTML(k, X[dpt], y, CW[dpt], { dl: isDir(k), go: hasUp || dpt === G - 1 && filled(people[k]) });
+  // Rozvržení: každý zobrazený předek dostane vlastní řádek jen tehdy, když nad ním už nikdo není (list stromu);
+  // ostatní jsou uprostřed mezi svými rodiči. Prázdné větve se nevykreslují, takže strom je hutný a čitelný.
+  const maxD = G ? G - 1 : MAX_GEN, PITCH = 74, PHP = 46;
+  const subM = {};
+  const sub = k => { if(!k) return false; if(k in subM) return subM[k];
+    subM[k] = false; return subM[k] = isNode(k) ? anyAbove(+k) : filled(people[k]) || v2Parents(k).some(sub); };
+  const items = [], edges = [];
+  let nextY = 0, depthMax = 0;
+  const lay = (k, d) => {
+    depthMax = Math.max(depthMax, d);
+    const placed = [];
+    if(d < maxD) for(const q of v2Parents(k)){
+      if(!q) continue;
+      if(sub(q)) placed.push(lay(q, d + 1));
+      else if(G && filled(people[k])){            // u omezeného počtu generací ukázat i „+ doplnit“ nad vyplněným
+        const it = { k: q, d: d + 1, y: nextY + PHP / 2, ph: true }; nextY += PHP; items.push(it); placed.push(it);
+        depthMax = Math.max(depthMax, d + 1);
+      }
     }
-    lev = nl;
+    let y;
+    if(placed.length) y = (placed[0].y + placed[placed.length - 1].y) / 2;
+    else { y = nextY + PITCH / 2; nextY += PITCH; }
+    const it = { k, d, y }; items.push(it);
+    for(const p of placed) edges.push([it, p]);
+    return it;
+  };
+  const root = lay(f, 0);
+  const kids = familyOf(f).kids, KH = 66, FOCUSH = 330;
+  const shift = Math.max(0, FOCUSH / 2 - root.y, kids.length * KH / 2 - root.y);
+  for(const it of items) it.y += shift;
+  const Hh = Math.max(nextY + shift, root.y + FOCUSH / 2, root.y + kids.length * KH / 2) + 10;
+  const KW = 196, GAP = 46, CW0 = 280, CW = depthMax > 5 ? 214 : 228;
+  const X0 = kids.length ? KW + GAP : 0;
+  const xOf = d => d === 0 ? X0 : X0 + CW0 + GAP + (d - 1) * (CW + GAP);
+  const wOf = d => d === 0 ? CW0 : CW;
+  const totalW = xOf(depthMax) + wOf(depthMax) + 10;
+  let cards = '', paths = '', dpaths = '', heads = '';
+  const colName = d => d === 1 ? 'Rodiče' : d === 2 ? 'Prarodiče' : d === 3 ? 'Praprarodiče' : `${d}. generace předků`;
+  for(let d = 1; d <= depthMax; d++) heads += `<div class="v2-colh" style="left:${xOf(d)}px">${colName(d)}</div>`;
+  for(const it of items){
+    if(it.d === 0){ cards += focusHTML(f, X0, it.y, CW0); continue; }
+    const hasUp = v2Parents(it.k).some(q => q && filled(people[q]));
+    cards += it.ph ? vcHTML(it.k, xOf(it.d), it.y, CW, { ph: true })
+      : vcHTML(it.k, xOf(it.d), it.y, CW, { dl: isDir(it.k), go: hasUp && it.d >= 2 });
+  }
+  for(const [c, p] of edges){
+    const xr = xOf(c.d) + wOf(c.d), xm = xr + GAP / 2, seg = `M${xr} ${c.y}H${xm}V${p.y}H${xOf(p.d)}`;
+    if(!p.ph && isDir(p.k) && isDir(c.k)) dpaths += seg; else paths += seg;
   }
   if(kids.length){
     heads += `<div class="v2-colh" style="left:0">Děti</div>`;
-    const kh = 66, top = Hh / 2 - (kids.length * kh) / 2 + kh / 2;
+    const top = root.y - (kids.length * KH) / 2 + KH / 2;
     kids.forEach((c, i) => {
-      const y = top + i * kh, seg = `M${KW} ${y}H${KW + GAP / 2}V${Hh / 2}H${X[0]}`;
+      const y = top + i * KH, seg = `M${KW} ${y}H${KW + GAP / 2}V${root.y}H${X0}`;
       if(isDir(c) && isDir(f)) dpaths += seg; else paths += seg;
       cards += vcHTML(c, 0, y, KW, { dl: isDir(c), nav: true });
     });
   }
-  box.innerHTML = bar + `<div class="v2-stage" style="width:${totalW}px;height:${Hh}px">
+  box.innerHTML = bar + `<div class="v2-stage" style="width:${totalW}px;height:${Hh}px;zoom:${Z}">
     <svg width="${totalW}" height="${Hh}"><path d="${paths}"/>${dpaths ? `<path class="dl" d="${dpaths}"/>` : ''}</svg>${heads}${cards}</div>`;
   if(toTop) box.scrollTo(0, 0);
 }
@@ -2707,6 +2788,8 @@ $('#v2').addEventListener('click', e => {
   const t = e.target;
   const fo = t.closest('[data-focus]'), ca = t.closest('[data-card]'), ed = t.closest('[data-edit]'), g = t.closest('[data-gens]'), vg = t.closest('[data-view-go]');
   if(g){ ui.v2gens = +g.dataset.gens; saveUI(); renderV2(); return; }
+  const zb = t.closest('[data-zoom]');
+  if(zb){ const z = +zb.dataset.zoom; ui.v2zoom = z ? Math.max(.4, Math.min(1.3, (+ui.v2zoom || 1) + z * .1)) : 1; saveUI(); renderV2(); return; }
   if(vg){ setView(vg.dataset.viewGo); return; }
   if(fo && (!ca || ca.contains(fo))){ ui.v2focus = fo.dataset.focus; saveUI(); renderV2(true); return; }
   if(ca){ openCard(ca.dataset.card); return; }
@@ -2778,36 +2861,83 @@ $('#fan').addEventListener('mouseover', e => {
 });
 
 /* --- seznam lidí --- */
+// generace osoby vůči dětem (Filip a Natálie = 0, rodiče 1, prarodiče 2…) – pro řazení „Kdo to je“
+function genLevel(k, dpt = 0){
+  const kd = kindOf(k); if(dpt > 30) return 0;
+  if(kd === 'kid') return 0;
+  if(kd === 'node') return genOf(+k);
+  if(kd === 'sib') return genOf(+people[k].sibOf);
+  if(kd === 'child') return genLevel(people[k].childOf, dpt + 1) - 1;
+  if(kd === 'spouse') return genLevel(people[k].spouseOf, dpt + 1);
+  return 0;
+}
+// uzel stromu, ke kterému osoba patří (předek, nebo předek, jehož je sourozenec / jehož rodiny je součástí)
+function anchorNode(k, dpt = 0){
+  const kd = kindOf(k); if(dpt > 30) return null;
+  if(kd === 'kid') return 1;
+  if(kd === 'node') return +k;
+  if(kd === 'sib') return +people[k].sibOf;
+  if(kd === 'child') return anchorNode(people[k].childOf, dpt + 1);
+  if(kd === 'spouse') return anchorNode(people[k].spouseOf, dpt + 1);
+  return null;
+}
+const inBranch = (k, b) => { const n = anchorNode(k); if(!n || n < b) return false; const g = genOf(n) - genOf(b); return g >= 0 && (n >> g) === b; };
+const LCOLS = [['name', 'Jméno'], ['rel', 'Kdo to je'], ['birth', 'Narození'], ['death', 'Úmrtí', 'hm'], ['res', 'Bydliště / povolání', 'hm']];
 function renderList(){
   const box = $('#list'); if(ui.view !== 'list') return;
+  buildIndex();
   if(!box.dataset.init){
     box.dataset.init = '1';
     box.innerHTML = `<div class="lst"><div class="lst-bar"><input type="search" id="lq" placeholder="Hledat v seznamu – jméno, obec, rok, povolání…" autocomplete="off">
-      <span class="hint" style="font-size:14px">Řadit:</span><div class="sg" id="lsort"><button data-s="last">příjmení</button><button data-s="birth">roku narození</button><button data-s="gen">generace</button></div>
+      <select id="lbr" class="lsel" title="Ukázat jen jednu větev rodiny"></select>
       <span class="hint" id="lcnt" style="font-size:14px"></span></div>
-      <div class="box" style="overflow:hidden"><table class="lt"><thead><tr><th>Jméno</th><th>Kdo to je</th><th>Narození</th><th class="hm">Úmrtí</th><th class="hm">Bydliště / povolání</th></tr></thead><tbody id="lbody"></tbody></table></div></div>`;
+      <div class="hint" style="font-size:13.5px;margin:-4px 0 10px">Klepnutím na nadpis sloupce se podle něj seřadí, dalším klepnutím obráceně. Větev = předek a všichni jeho předci včetně jejich sourozenců a rodin.</div>
+      <div class="box" style="overflow:hidden"><table class="lt"><thead><tr id="lhead"></tr></thead><tbody id="lbody"></tbody></table></div></div>`;
     box.querySelector('#lq').oninput = fillList;
-    box.querySelector('#lsort').onclick = e => { const b = e.target.closest('[data-s]'); if(b){ ui.listSort = b.dataset.s; saveUI(); fillList(); } };
+    box.querySelector('#lbr').onchange = e => { ui.listBranch = e.target.value; saveUI(); fillList(); };
+    box.querySelector('#lhead').onclick = e => { const th = e.target.closest('[data-s]'); if(!th) return;
+      const s = th.dataset.s; ui.listDir = ui.listSort === s ? -(ui.listDir || 1) : 1; ui.listSort = s; saveUI(); fillList(); };
     box.querySelector('#lbody').onclick = e => { const r = e.target.closest('[data-card]'); if(r) openCard(r.dataset.card); };
   }
+  // větve: rodiče, prarodiče a praprarodiče, kteří mají údaje
+  const opts = [['', 'Celá rodina']];
+  for(let n = 2; n < 16; n++){ const k = String(n); if(filled(people[k])) opts.push([k, `${'\u00a0\u00a0'.repeat(genOf(n) - 1)}Větev: ${fullName(k) || label(k)} (${label(k)})`]); }
+  const sel = $('#lbr'), cur = opts.some(o => o[0] === (ui.listBranch || '')) ? ui.listBranch || '' : '';
+  sel.innerHTML = opts.map(([v, t]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
   fillList();
 }
 function fillList(){
   buildIndex();
-  const words = norm($('#lq').value).split(/\s+/).filter(Boolean), sort = ['last', 'birth', 'gen'].includes(ui.listSort) ? ui.listSort : 'last';
-  $('#lsort').querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === sort));
-  const genK = k => { const a = isNode(k) ? +k : pos(k)?.n; return a ? genOf(a) : 50; };
+  const words = norm($('#lq').value).split(/\s+/).filter(Boolean);
+  const sort = LCOLS.some(c => c[0] === ui.listSort) ? ui.listSort : 'name', dir = ui.listDir === -1 ? -1 : 1;
+  const br = +(ui.listBranch || 0);
+  $('#lhead').innerHTML = LCOLS.map(([id, t, cls]) => `<th data-s="${id}" class="${cls || ''} ${id === sort ? 'on' : ''}">${t}${id === sort ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('');
   let ks = allPeople().filter(k => filled(people[k]));
+  if(br) ks = ks.filter(k => inBranch(k, br));
   if(words.length) ks = ks.filter(k => { const p = people[k];
     const hay = norm([p.first, p.last, p.maiden, p.nick, p.birthDate, p.birthPlace, p.residence, p.deathDate, p.deathPlace, p.job, label(k)].join(' '));
     return words.every(w => hay.includes(w)); });
   const by = k => +year(people[k].birthDate) || estBirth(k) || 9999;
-  ks.sort(sort === 'birth' ? (a, b) => by(a) - by(b) : sort === 'gen' ? (a, b) => genK(b) - genK(a) || by(a) - by(b)
-    : (a, b) => norm(people[a].last || '~').localeCompare(norm(people[b].last || '~')) || norm(people[a].first).localeCompare(norm(people[b].first)) || by(a) - by(b));
+  const dy = k => flagOn(k, 'dead') ? (+year(people[k].deathDate) || 9998) : 9999;
+  const txt = (a, b) => a.localeCompare(b, 'cs');
+  const nameCmp = (a, b) => txt(people[a].last || '~', people[b].last || '~') || txt(people[a].first || '', people[b].first || '') || by(a) - by(b);
+  const L = {}; for(const k of ks) L[k] = cap(label(k));
+  const cmp = {
+    name: nameCmp,
+    rel: (a, b) => genLevel(a) - genLevel(b) || txt(L[a], L[b]) || nameCmp(a, b),
+    birth: (a, b) => by(a) - by(b) || nameCmp(a, b),
+    death: (a, b) => dy(a) - dy(b) || nameCmp(a, b),
+    res: (a, b) => txt(people[a].residence || people[a].job || '~', people[b].residence || people[b].job || '~') || nameCmp(a, b),
+  }[sort];
+  ks.sort((a, b) => dir * cmp(a, b));
   $('#lcnt').textContent = `${ks.length} ${ks.length === 1 ? 'člověk' : ks.length < 5 ? 'lidé' : 'lidí'}`;
+  let lastG = null;
   $('#lbody').innerHTML = ks.map(k => { const p = people[k], dead = flagOn(k, 'dead');
-    return `<tr data-card="${k}" class="${male(k) ? 'm' : 'f'}"><td><b>${esc(fullName(k) || '(bez jména)')}</b>${p.maiden ? ` <small>roz. ${esc(p.maiden)}</small>` : ''}</td>
-      <td><small>${esc(cap(label(k)))}</small></td>
+    let sep = '';
+    if(sort === 'rel'){ const g = genLevel(k); if(g !== lastG){ lastG = g;
+      sep = `<tr class="lsep"><td colspan="5">${g <= 0 ? esc(kidNames()) + (g < 0 ? ' – děti a vnoučata' : ' a sourozenci') : esc(genName(g))}</td></tr>`; } }
+    return sep + `<tr data-card="${k}" class="${male(k) ? 'm' : 'f'}"><td><b>${esc(fullName(k) || '(bez jména)')}</b>${p.maiden ? ` <small>roz. ${esc(p.maiden)}</small>` : ''}</td>
+      <td><small>${esc(L[k])}</small></td>
       <td>${esc(p.birthDate || (estBirth(k) != null ? 'cca ' + r10(estBirth(k)) : ''))}${p.birthPlace ? `<br><small>${esc(p.birthPlace)}</small>` : ''}</td>
       <td class="hm">${dead ? esc(p.deathDate || '†') : ''}${dead && p.deathPlace ? `<br><small>${esc(p.deathPlace)}</small>` : ''}</td>
       <td class="hm"><small>${esc([p.residence, p.job].filter(Boolean).join(' · ').slice(0, 90))}</small></td></tr>`; }).join('')
