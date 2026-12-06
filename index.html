@@ -353,6 +353,7 @@
     background:#f6f0e4;border-bottom:1px solid var(--rule);font-size:14px;color:var(--muted)}
   .v2-bar b{color:var(--ink)}
   .v2-bar .sp{flex:1}
+  @media (max-width:760px){ .v2-bar{padding:8px 10px;gap:6px} .v2-bar .sp,.v2gl{display:none} .v2-stage{margin:30px 12px 30px} }
   .v2who{border:1px solid var(--rule);background:#fffdf8;border-radius:999px;padding:6px 14px;font:inherit;color:var(--muted);cursor:pointer}
   .v2who:hover{border-color:var(--accent,#7a4e2d)}
   .v2pick{position:absolute;top:calc(100% + 6px);left:12px;z-index:4;width:min(420px,calc(100vw - 32px));background:#fffdf8;border:1px solid var(--rule);
@@ -391,13 +392,6 @@
   .vc .lnk{color:var(--ink);cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
   .vc .lnk:hover{color:var(--accent)}
   .vc .acts{display:flex;gap:6px;margin-top:11px;flex-wrap:wrap}
-  .v2m{max-width:560px;margin:0 auto;padding:14px 14px 40px;display:flex;flex-direction:column;gap:8px}
-  .v2m .vc{position:relative;transform:none;padding-right:11px}
-  .v2m .lab{font:700 11px var(--sans);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:center;margin-top:6px}
-  .v2m .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-  .v2m .g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
-  .v2m .g4 .vc{padding:5px 7px;border-left-width:4px} .v2m .g4 .n{font-size:12.5px} .v2m .g4 .d{font-size:11.5px}
-  .v2m .line{width:2px;height:16px;background:var(--line);margin:0 auto}
 
   /* ===== vějíř a seznam ===== */
   .fan-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;padding:18px;max-width:1400px;margin:0 auto;align-items:start}
@@ -2740,16 +2734,15 @@ function renderV2(toTop){
   buildIndex();
   const f = v2Focus(), isDir = directSet();
   const G = [3, 4, 5].includes(+ui.v2gens) ? +ui.v2gens : 0;          // 0 = všechny známé generace
-  const Z = Math.max(.4, Math.min(1.3, +ui.v2zoom || 1));
   const narrow = (box.clientWidth || window.innerWidth) < 760;
+  const Z = Math.max(.4, Math.min(1.3, +ui.v2zoom || (narrow ? .7 : 1)));     // na mobilu začít zmenšeně
   const me = viewerKey() || 'S';
   const bar = `<div class="v2-bar"><button class="v2who" data-pick title="Vybrat, kdo bude uprostřed – ukáže se jeho přímá linie předků">Uprostřed: <b>${esc(fullName(f) || label(f))}</b> ▾</button>
     ${f !== me ? `<button class="vbtn" data-focus="${me}">⌂ Zpět na mě</button>` : ''}
     <span class="sp"></span>
-    ${narrow ? '' : `<span>Generace:</span><div class="sg">${[3, 4, 5, 0].map(g => `<button data-gens="${g}" class="${g === G ? 'on' : ''}" title="${g ? g + ' generace' : 'všechny známé generace'}">${g || '∞ vše'}</button>`).join('')}</div>
-      <div class="sg"><button data-zoom="-1" title="Zmenšit">−</button><button data-zoom="0" title="Původní velikost">${Math.round(Z * 100)} %</button><button data-zoom="1" title="Zvětšit">+</button></div>`}
+    <span class="v2gl">Generace:</span><div class="sg">${[3, 4, 5, 0].map(g => `<button data-gens="${g}" class="${g === G ? 'on' : ''}" title="${g ? g + ' generace' : 'všechny známé generace'}">${g || '∞ vše'}</button>`).join('')}</div>
+      <div class="sg"><button data-zoom="-1" title="Zmenšit">−</button><button data-zoom="0" title="Původní velikost">${Math.round(Z * 100)} %</button><button data-zoom="1" title="Zvětšit">+</button></div>
     ${v2PickHTML(f)}</div>`;
-  if(narrow){ box.innerHTML = bar + v2Mobile(f, isDir); if(toTop) box.scrollTo(0, 0); v2PickWire(); return; }
   // Rozvržení: každý zobrazený předek dostane vlastní řádek jen tehdy, když nad ním už nikdo není (list stromu);
   // ostatní jsou uprostřed mezi svými rodiči. Prázdné větve se nevykreslují, takže strom je hutný a čitelný.
   const maxD = G ? G - 1 : MAX_GEN, PITCH = 74, PHP = 46;
@@ -2837,31 +2830,16 @@ function v2PickWire(){
 document.addEventListener('click', e => {      // klik mimo výběr ho zavře
   if(v2PickOpen && !e.target.closest('.v2pick') && !e.target.closest('[data-pick]')){ v2PickOpen = false; renderV2(); }
 });
-function v2Mobile(f, isDir){            // telefon: vždy jedna rodina – prarodiče, rodiče, člověk, děti
-  const [fa, mo] = v2Parents(f), fam = familyOf(f);
-  const gp = [fa, mo].flatMap(q => q ? v2Parents(q) : [null, null]);
-  const nav = k => k ? vcHTML(k, null, null, null, { dl: isDir(k), nav: true }) : '<div></div>';
-  let h = '<div class="v2m">';
-  if(gp.some(Boolean)) h += `<div class="lab">Prarodiče</div><div class="g4">${gp.map(nav).join('')}</div><div class="line"></div>`;
-  if(fa || mo) h += `<div class="lab">Rodiče</div><div class="g2">${nav(fa)}${nav(mo)}</div><div class="line"></div>`;
-  h += focusHTML(f);
-  if(fam.kids.length) h += `<div class="line"></div><div class="lab">Děti</div><div class="g2">${fam.kids.map(nav).join('')}</div>`;
-  const ch = descChain(f);
-  if(ch.length > 1) h += `<div class="line"></div><div class="lab">Dál po linii až k vám</div><div class="g2">${ch.slice(1).map(nav).join('')}</div>`;
-  const sibs = fam.sib.filter(c => filled(people[c]) || isX(c));
-  if(sibs.length) h += `<div class="lab">Sourozenci</div><div class="g2">${sibs.map(nav).join('')}</div>`;
-  h += '<div class="hint" style="text-align:center;margin-top:10px">Klepnutím na kohokoli se strom posune na něj. Údaje otevře tlačítko „Karta osoby“.</div></div>';
-  return h;
-}
 $('#v2').addEventListener('click', e => {
   const t = e.target;
   const fo = t.closest('[data-focus]'), ca = t.closest('[data-card]'), ed = t.closest('[data-edit]'), g = t.closest('[data-gens]'), vg = t.closest('[data-view-go]');
   if(t.closest('[data-pick]')){ v2PickOpen = !v2PickOpen; v2PickQ = ''; renderV2(); return; }
   if(t.closest('.v2pick') && !fo) return;
   if(fo) v2PickOpen = false;
-  if(g){ ui.v2gens = +g.dataset.gens; saveUI(); renderV2(); return; }
+  if(g){ ui.v2gens = +g.dataset.gens; saveUI(); renderV2(true); return; }
   const zb = t.closest('[data-zoom]');
-  if(zb){ const z = +zb.dataset.zoom; ui.v2zoom = z ? Math.max(.4, Math.min(1.3, (+ui.v2zoom || 1) + z * .1)) : 1; saveUI(); renderV2(); return; }
+  if(zb){ const z = +zb.dataset.zoom, cur = +ui.v2zoom || ($('#v2').clientWidth < 760 ? .7 : 1);
+    ui.v2zoom = z ? Math.max(.4, Math.min(1.3, Math.round((cur + z * .1) * 10) / 10)) : 1; saveUI(); renderV2(); return; }
   if(vg){ setView(vg.dataset.viewGo); return; }
   if(fo && (!ca || ca.contains(fo))){ ui.v2focus = fo.dataset.focus; saveUI(); renderV2(true); return; }
   if(ca){ openCard(ca.dataset.card); return; }
